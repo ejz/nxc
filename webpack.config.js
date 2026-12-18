@@ -1,9 +1,9 @@
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-import readFile from './src/utils/readFile.js';
-import writeFile from './src/utils/writeFile.js';
-import makeFileExecutable from './src/utils/makeFileExecutable.js';
+import readFile from './src/utils/fs/readFile.js';
+import writeFile from './src/utils/fs/writeFile.js';
+import makeFileExecutable from './src/utils/fs/makeFileExecutable.js';
 
 const thisDirectory = fileURLToPath(new URL('.', import.meta.url));
 const dist = path.join(thisDirectory, 'dist');
