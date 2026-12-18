@@ -3,20 +3,28 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 import Token from './tokens/Token.js';
-import {KeywordToken, StringToken, RegexToken, GreedyToken} from './tokens/ValueToken.js';
-import GrammarToken, {SequenceToken, ChoiceToken, GroupToken, OptionalToken, RepeatToken, LookupToken} from './tokens/GrammarToken.js';
-
+import {
+    KeywordToken,
+    StringToken,
+    RegexToken,
+    GreedyToken,
+} from './tokens/ValueToken.js';
+import {
+    default as GrammarToken,
+    SequenceToken,
+    ChoiceToken,
+    GroupToken,
+    OptionalToken,
+    RepeatToken,
+    LookupToken,
+} from './tokens/GrammarToken.js';
+import InlineSepToken from './tokens/InlineSepToken.js';
 import InternalError from './errors/InternalError.js';
-import InlineSep from './tokens/InlineSep.js';
-import AssemblerBlock from './tokens/AssemblerBlock.js';
-import AssemblerStatement from './tokens/AssemblerStatement.js';
 
 const thisDirectory = fileURLToPath(new URL('.', import.meta.url));
 const grammarFile = path.join(thisDirectory, '.nx.g');
 const tokenCtors = {
-    InlineSep,
-    AssemblerBlock,
-    AssemblerStatement,
+    InlineSep: InlineSepToken,
 };
 
 export default class Grammar {
@@ -191,300 +199,6 @@ export default class Grammar {
         });
         return [rule, innerList];
     }
-        // let parents = [].concat(globalParents, localParents);
-        // return this.getTokenResolverBackend(rule, innerRef, parents);
-        // originalRule.replace(, (m) => {
-//     let [char] = m;
-//     if (char === '`') {
-//         let keyword = m.slice(1, -1);
-//         ruleDictionary
-//         // let resolver = (lexer) => lexer.eat(keyword);
-//         // return ret(name, resolver);
-//         return 'KeywordToken';
-//     }
-//     switch (char) {
-//         case '`': {
-//         }
-        // innerDictionary
-        
-
-
-        // let [char] = name;
-        // if (char === '`') {
-        //     return (lexer) => {
-
-        //     };
-        // }
-        // let choice = (parts) => {
-        //     let resolver;
-        //     return (lexer) => {
-        //         resolver ??= parts.map((part) => {
-        //             return resolvers.doResolve(part);
-        //         });
-        //         let child, result = resolver.some((resolver) => {
-        //             child = resolver(lexer);
-        //             return child !== null;
-        //         });
-        //         if (!result) {
-        //             return null;
-        //         }
-        //         return [child];
-        //     };
-        // };
-        // let name = SpecialToken.ChoiceToken;
-        // let resolver = choice(parts);
-        // resolver = this.wrapResolver(name, resolver);
-        // return resolvers.push(resolver);
-        
-            // let {rule, ctor, ctorArgs} = this.tokenMetas[name];
-            // return (lexer) => {
-            //     // let token = new ctor(lexer, ...ctorArgs);
-            //     let resolver = getTokenResolver(rule);
-            //     let childToken = resolver(lexer);
-            //     return token.finalize(childToken, parents);
-            // };
-            //     // let sequence = (parts) => {
-            //     //     let resolver;
-            //     //     return (lexer) => {
-            //     //         resolver ??= parts.map((part) => {
-            //     //             return resolvers.doResolveSpecial(part);
-            //     //         });
-            //     //         let assertion = false, children = [];
-            //     //         let greedy = null;
-            //     //         let result = resolver.every((resolver, i) => {
-            //     //             if (resolver === '*') {
-            //     //                 let name = SpecialToken.GreedyToken;
-            //     //                 let token = this.wrapResolver(name, () => '')(lexer);
-            //     //                 children.push(token);
-            //     //                 greedy = token;
-            //     //                 return true;
-            //     //             }
-            
-            //     //             let lastRet;
-            //     //             let ret = () => {
-            //     //                 let child = resolver(lexer);
-            //     //                 if (child === null) {
-            //     //                     lastRet = false;
-            //     //                     return lastRet;
-            //     //                 }
-            //     //                 children.push(child);
-            //     //                 lastRet = true;
-            //     //                 return lastRet;
-            //     //             };
-            //     //             if (greedy === null) {
-            //     //                 return ret();
-            //     //             }
-            //     //             while (!ret()) {
-            //     //                 let character = lexer.eatCharacter();
-            //     //                 if (character === null) {
-            //     //                     break;
-            //     //                 }
-            //     //                 greedy.value += character;
-            //     //             }
-            //     //             greedy = null;
-            //     //             return lastRet;
-            //     //         });
-            //     //         if (!result) {
-            
-            //     //             return null;
-            //     //         }
-            //     //         return children;
-            //     //     };
-            //     // };
-            //  && rule !== '*'
-    //         return rule;
-    //     }
-    // }
-        
-        // if (ret === )
-        // return ret;
-        // throw new Error('todo');
-        // lexer.eat(keyword)
-        // if (ret === null) {
-        // } else {
-        //     this.onToken(token, parents);
-        // }
-        //     return null;
-        // return token;
-        
-        // if (char === '`') {
-        //     
-        //     // let factory = ;
-        //     return (lexer) => {
-        //         if (lexer.eat(keyword)) {
-        //             this.onTokenOkay(token, parents);
-        //             return token;
-        //         }
-        //         this.onTokenFail(token, parents);
-        //         return null;
-        //         // return new KeywordToken(keyword);
-        //         // let value, ;
-        //         // lexer.try(() => {
-        //         //     value = resolver(lexer, ctx);
-        //         //     return value !== null;
-        //         // });
-        //         // if (value === null) {
-        //         //     this.onTokenFail(ctx);
-        //         //     return null;
-        //         // }
-        //         // token.finalize(value);
-        //         // // if (token.preValidate !== undefined && !token.preValidate()) {
-        //         // //     this.onTokenFail(ctx);
-        //         // //     return null;
-        //         // // }
-        //         // // this.onTokenOkay(ctx, token);
-        //         // return token;
-        //     }
-        // }
-        // return this.getTokenResolver(rule);
-        // let withCtx = withCtxGetter(ctx);
-        // rule = this.getResolverFromRule(rule, tokenResolver, ctx);
-        // let ref, resolver = (lexer) => {
-        //     // this.getTokenResolver(rule, resolvers);
-        //     ref ??= tokenResolver.getTokenResolver(rule);
-        //     // [rule] ?? this.#getTokenResolver(rule, newCtx(ctx, rule));
-        //     let child = ref(lexer);
-        //     return child === null ? null : [child];
-        // };
-        // return resolver;
-        // let factory = this.factoryGetter(name, true);
-        // resolver = this.wrapResolver(factory, resolver, ctx);
-        // return resolver;
-        //
-        // console.log({name});
-        // console.log({rule});
-        // Token1 -> Token2 -> `1` [x]
-        // Token1 -> Token2 -> `a` [v] "a"
-        // Token1 -> Token2 [v] "a"
-        // Token1 [v] "ab"
-        
-        // let resolvers = [];
-        // let originalPush = resolvers.push.bind(resolvers);
-        // resolvers.push = (elem) => {
-        //     let key = resolvers.length;
-        //     originalPush(elem);
-        //     return key;
-        // };
-        // // resolvers.getOriginalBackup = (rule) => resolvers[rule]?.originalBackup ?? rule;
-        // resolvers.getTokenResolver = (rule) => {
-        //     let ref = resolvers[rule];
-        //     if (ref === undefined) {
-        //         return this.#getTokenResolver(rule, withCtx(rule));
-        //     }
-        //     if ()
-        // };
-        // resolvers.getTokenResolverSpecial = (rule) => ['^', '*'].includes(rule) ? rule : resolvers.getTokenResolver(rule);
-        // this.getTokenResolver(rule, resolvers);
-        // ref ??= 
-        // resolvers[part] ?? ;
-        
-        
-        // this.tokenResolvers[name] = [factory, resolver];
-        // resolvers.doResolve(rule);
-        // this.wrapResolver(name, (lexer) => {
-        //     subResolver ??= resolvers.doResolve(rule);
-        // });
-    // }
-
-    // factoryGetter(name, customCtor = false) {
-    //     let ctor = customCtor ? ctors[name] : this.defaultTokenContructor;
-    //     return (lexer) => new ctor(name, lexer, this);
-    // }
-
-    
-
-    // __getTokenResolver(name) {
-    //     let ref = this.tokenResolvers[name];
-    //     return ref.resolver ??= this.#getTokenResolver(name, [name]);
-    //     // let [factory, resolver] = resolvers[name] ?? this.tokenResolvers[name];
-    //     // resolver = this.wrapResolver(factory, resolver);
-    //     // return resolver;
-    //     // resolvers = [], special = ['^', '*']
-    //     // let res = resolvers[part] ?? this.getTokenResolver(part);
-    //     // resolvers.doResolve = (part) => ;
-    //     // resolvers.doResolveSpecial = (part) => ;
-    //     // let res = this.tokenResolvers[name];
-    //     // return (lexer) => res(lexer, context);
-    //     // if (res === undefined) {
-    //     //     throw new InternalError;
-    //     // }
-    //     // let [factory, caller] = res;
-
-    //     // // let ctor = this.tokenConstructors[name] ?? this.defaultTokenContructor;
-    //     // return (lexer, context) => {
-    //     //     let value, token = factory(lexer);
-    //     //     lexer.try(() => {
-    //     //         value = resolve(lexer);
-    //     //         return value !== null;
-    //     //     });
-    //     //     if (value === null) {
-    //     //         console.log();
-    //     //         return null;
-    //     //     }
-    //     //     token.finalize(value);
-    //     //     if (token.preValidate !== undefined && !token.preValidate()) {
-    //     //         return null;
-    //     //     }
-    //     //     return token;
-    //     //     // new ctor(name, lexer, this);
-    //     //     // lexer.try(() => {
-    //     //     //     value = resolve(lexer);
-    //     //     //     return value !== null;
-    //     //     // });
-    //     // };
-    //     // return res;
-    // }
-
-    // wrapResolver(factory, resolver) {
-    //     return (lexer, ctx) => {
-    //         let value, token = factory(lexer);
-    //         lexer.try(() => {
-    //             value = resolver(lexer, ctx);
-    //             return value !== null;
-    //         });
-    //         if (value === null) {
-    //             this.onTokenFail(ctx);
-    //             return null;
-    //         }
-    //         token.finalize(value);
-    //         if (token.preValidate !== undefined && !token.preValidate()) {
-    //             this.onTokenFail(ctx);
-    //             return null;
-    //         }
-    //         this.onTokenOkay(ctx, token);
-    //         return token;
-    //     };
-    // }
-
-    // getResolverFromRule(rule, tokenResolver, ctx) {
-    //     let withCtx = withCtxGetter(ctx);
-    //     {
-    
-    
-    //         rule = rule.replace(/(\d+)([*+?])/g, (m, p1, p2) => {
-    //             let plus = p2 === '+';
-    //             let opti = p2 === '?';
-    //             let name = opti ? 'OptionalToken' : 'RepeatToken';
-    //             let resolver = opti ? optional(p1) : repeat(p1, plus);
-    //             let factory = this.factoryGetter(name);
-    //             resolver = this.wrapResolver(factory, resolver, withCtx(name, resolvers.getOriginalBackup(p1) + p2));
-    //             return resolvers.push(resolver);
-    //         });
-    //     }
-    //     // {
-
-    //     // }
-    //     
-    //     let parts = rule.split(' ');
-    //     if (parts.length === 1 && rule !== '*') {
-    //         return rule;
-    //     }
-
-    //     // let name = SpecialToken.SequenceToken;
-    //     // let resolver = sequence(parts);
-    //     // resolver = this.wrapResolver(name, resolver);
-    //     // return resolvers.push(resolver);
-    // }
 
     tokenize(smth, lexer) {
         let [rule, innerList] = this.prepareRule(smth);

@@ -1,4 +1,4 @@
-import bufferCursor from './utils/bufferCursor.js';
+import bufferCursor from './utils/buffer/bufferCursor.js';
 
 export default class Elf {
     constructor(arch) {

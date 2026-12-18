@@ -3,6 +3,7 @@
 // import RegularBlock from './tokens/RegularBlock.js';
 // import EmptyStatement from './tokens/EmptyStatement.js';
 import Lexer from './Lexer.js';
+import VariableDictionary from './VariableDictionary.js';
 import x86 from './arch/x86.js';
 import Elf from './Elf.js';
 import Grammar from './Grammar.js';
@@ -15,11 +16,11 @@ export default class Compiler {
     }
 
     getLexer(buffer) {
-        let [content, error] = decodeBuffer(buffer);
+        let [error, content] = decodeBuffer(buffer);
         let lexer = new Lexer(content);
-        if (error) {
+        if (error !== null) {
             lexer.eatAll();
-            throw lexer.error();
+            throw lexer.error(error);
         }
         return lexer;
     }
@@ -34,12 +35,9 @@ export default class Compiler {
         doRemoveEmptyStatement = doAll,
         doRemoveAssemblerEmptyStatement = doAll,
         doUnwrapRegularBlock = doAll,
-        splitVariableDeclaration = doAll,
+        doVariableDeclaration = doAll,
     }) {
         let grammar = this.getGrammar();
-        let variableBlock = {
-            dictionary: Object.create(null),
-        };
         let programAst = grammar.tokenize('Program', lexer);
         if (programAst === null || !lexer.isEof()) {
             throw lexer.error();
@@ -57,12 +55,30 @@ export default class Compiler {
                 token.parent.remove();
             });
         }
-        if (splitVariableDeclaration) {
-            programAst.filter('VariableDeclaration').forEach((token) => {
-                let declarators = token.filter('VariableDeclarator');
-                console.log(declarators.length, declarators);
-                // VariableDeclarator
-            });
+        if (doVariableDeclaration) {
+            let declarations = programAst.filter('VariableDeclaration');
+            for (let declaration of declarations.slice()) {
+                let declarators = declaration.filter('VariableDeclarator').slice(1);
+                for (let declarator of declarators) {
+                    let newDeclaration = declaration.clone();
+                    declaration.insertAfter(newDeclaration);
+                }
+
+                // for (let declarator of declarators) {
+                //     declarator.remove();
+                //     let newDeclaration = declaration.clone();
+                // }
+                // declaration.filter('VariableDeclarator').forEach((declarator) => {
+                //     let variable = declarator.toString();
+                //     console.log(variable);
+                // });
+            }
+            // .forEach((declaration) => {
+            //     let parent = declaration.closest('Program,RegularBlock');
+            //     if (parent === null) {
+            //         throw new InternalError;
+            //     }
+            // });
         }
         if (doUnwrapRegularBlock) {
             programAst.filter('RegularBlock').forEach((token) => {
@@ -70,7 +86,7 @@ export default class Compiler {
                 token.unwrap();
             });
         }
-        return {programAst, variableBlock};
+        return {programAst};
     }
 
     lint(buffer, normalizeOpts = {}) {

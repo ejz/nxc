@@ -24,11 +24,13 @@ Sign -> '+' | '-'
 End -> (Sep* (Eof | '}')) | NotInlineSep
 Terminator -> InlineSep* ';'
 TerminatorEnd -> Terminator | ?End
+Identifier -> /^[_a-zA-Z][_a-zA-Z0-9]*/
 
 # Statement
 
 Statement ->
     EmptyStatement
+    | ExpressionStatement
     | Declaration
     | RegularBlock
     | AssemblerBlock
@@ -39,12 +41,18 @@ RegularBlock -> '{'
     (Statement Sep*)*
 '}'
 
+# ExpressionStatement
+
+ExpressionStatement -> Expression TerminatorEnd
+Expression -> VariableName
+
 # Declaration
 
 Declaration -> VariableDeclaration
 VariableDeclaration -> `let` Sep+ VariableDeclarator (Comma VariableDeclarator)* TerminatorEnd
-VariableDeclarator -> Variable
-Variable -> /^[a-zA-Z][a-zA-Z0-9]*/
+VariableDeclarator -> VariableName VariableInit?
+VariableName -> Identifier
+VariableInit -> Sep* '=' ^ Sep* Expression
 
 # AssemblerBlock
 
@@ -67,8 +75,8 @@ AssemblerInstruction ->
     (InlineSep+ AssemblerArguments)?
     TerminatorEnd
 AssemblerInstructionName -> AssemblerInstructionNamePart ('.' AssemblerInstructionNamePart)*
-    AssemblerInstructionNamePart -> /^[a-zA-Z][a-zA-Z0-9]*/
-    AssemblerInstructionOperandSize -> '.' DecNum
+AssemblerInstructionNamePart -> /^[a-zA-Z][a-zA-Z0-9]*/
+AssemblerInstructionOperandSize -> '.' DecNum
 AssemblerArguments -> AssemblerArgument (Comma AssemblerArgument)*
 AssemblerArgument ->
     AssemblerReference
@@ -105,4 +113,4 @@ AssemblerOperation ->
     TerminatorEnd
 AssemblerOperationName -> '=' | '++' | '--' | '!='
 AssemblerLabel -> AssemblerLabelName ':'
-AssemblerLabelName -> /^[_a-zA-Z][_a-zA-Z0-9]*/
+AssemblerLabelName -> Identifier

@@ -42,8 +42,8 @@ export default class Lexer {
         return m;
     }
 
-    error() {
-        return new LexerError;
+    error(childError = null) {
+        return new LexerError(childError);
     }
 
     eatCharacter() {

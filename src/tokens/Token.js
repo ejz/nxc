@@ -9,6 +9,13 @@ export const Walk = {
 
 const isArray = Array.isArray;
 const toArray = (a) => isArray(a) ? a : [a];
+const toPredicate = (filter) => {
+    if (typeof filter === 'string') {
+        let names = filter.split(/\s*,\s*/);
+        filter = (token) => names.includes(token.name);
+    }
+    return filter;
+};
 
 export default class Token {
     constructor(name, lexer, grammar) {
@@ -91,10 +98,7 @@ export default class Token {
     }
 
     filter(filter) {
-        if (typeof filter === 'string') {
-            let name = filter;
-            filter = (token) => token.name === name;
-        }
+        filter = toPredicate(filter);
         let collector = [];
         this.walk((token) => {
             let res = filter(token) ?? [];
@@ -107,6 +111,17 @@ export default class Token {
             return walk;
         });
         return collector;
+    }
+
+    closest(filter) {
+        filter = toPredicate(filter);
+        if (filter(this)) {
+            return this;
+        }
+        if (this.parent === null) {
+            return null;
+        }
+        return this.parent.closest(filter);
     }
 
     walk(callback) {
@@ -177,6 +192,10 @@ export default class Token {
     }
 
     replace(token) {
+        return this.insertAfter(token, true);
+    }
+
+    insertAfter(token, replace = false, shift = 1) {
         let parent = this.parent;
         if (parent === null) {
             throw new InternalError;
@@ -187,7 +206,17 @@ export default class Token {
         if (idx === -1) {
             throw new InternalError;
         }
-        list.splice(idx, 1, token);
+        if (replace) {
+            token.correctTerminator();
+            list.splice(idx, 1, token);
+            this.parent = null;
+        } else {
+            list.splice(idx + shift, 0, token);
+        }
+    }
+
+    insertBefore(token) {
+        return this.insertAfter(token, undefined, 0);
     }
 
     clone() {
