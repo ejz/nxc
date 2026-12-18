@@ -157,7 +157,7 @@ test('Compiler / 4', (t) => {
 test.only('Compiler / 5', (t) => {
     let compiler = getCompiler();
     {
-        let code = compiler.lint('let a, b', {splitVariableDeclaration: true});
+        let code = compiler.lint('let a, b', {doVariableDeclaration: true});
         t.equal(code, '{}/* */');
     }
     t.end();
