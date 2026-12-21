@@ -1,16 +1,17 @@
 import path from 'node:path';
 
 import parseArgv from '../../src/utils/bin/parseArgv.js';
-import readFile from '../../src/utils/fs/readFile.js';
 import InvalidArgumentError from '../../src/errors/InvalidArgumentError.js';
-// import NoInputFileError from '../../src/errors/NoInputFileError.js';
-// import NoOutputFileError from '../../src/errors/NoOutputFileError.js';
-// import InvalidInputFileError from '../../src/errors/InvalidInputFileError.js';
-// import ReadFileError from '../../src/errors/ReadFileError.js';
-// import Compiler from '../../src/Compiler.js';
-// import readStream from '../../src/utils/readStream.js';
-// import writeFile from '../../src/utils/writeFile.js';
-// import makeFileExecutable from '../../src/utils/makeFileExecutable.js';
+import NoInputFileError from '../../src/errors/NoInputFileError.js';
+import InvalidInputFileError from '../../src/errors/InvalidInputFileError.js';
+import NoOutputFileError from '../../src/errors/NoOutputFileError.js';
+import readFile from '../../src/utils/fs/readFile.js';
+import readStream from '../../src/utils/fs/readStream.js';
+import ReadFileError from '../../src/errors/ReadFileError.js';
+import Compiler from '../../src/Compiler.js';
+import writeFile from '../../src/utils/fs/writeFile.js';
+import makeFileExecutable from '../../src/utils/fs/makeFileExecutable.js';
+import WriteFileError from '../../src/errors/WriteFileError.js';
 
 const EXT = '.nx';
 const STD = '-';
@@ -22,12 +23,6 @@ export default async function compile({
     isStdinStreamTerminal,
     stdinStream,
 }) {
-    // let resolve = (file, acceptStd) => (
-    //     file === STD && acceptStd
-    //     ? file
-    //     : path.resolve(currentDirectory, file)
-    // );
-    // let defInp = isStdinStreamTerminal ? null : STD;
     let [
         [inputFile = null, arg = null],
         {output: outputFile = null},
@@ -41,45 +36,47 @@ export default async function compile({
         }
         inputFile = STD;
     }
-    if (inputFile === STD && isStdinStreamTerminal) {
+    if (
+        (inputFile === STD && isStdinStreamTerminal)
+        || (inputFile !== STD && !isStdinStreamTerminal)
+    ) {
         throw new InvalidInputFileError;
     }
-    // if (outputFile === null) {
-    //     let ext = path.extname(inputFile);
-    //     if (ext !== EXT) {
-    //         throw new NoOutputFileError;
-    //     }
-    //     outputFile = inputFile.slice(0, -ext.length);
-    //     logger.log('output file %q', outputFile);
-    // }
-    // let inputFile_ = resolve(inputFile, true);
-    // if (inputFile_ !== inputFile) {
-    //     logger.log('resolve %q -> %q', inputFile, inputFile_);
-    //     inputFile = inputFile_;
-    // }
-    // let outputFile_ = resolve(outputFile, false);
-    // if (outputFile_ !== outputFile) {
-    //     logger.log('resolve %q -> %q', outputFile, outputFile_);
-    //     outputFile = outputFile_;
-    // }
-    // let inputBuffer;
-    // if (inputFile === STD) {
-    //     inputBuffer = await readStream(stdinStream, true);
-    // } else {
-    //     inputBuffer = readFile(inputFile);
-    //     if (inputBuffer === null) {
-    //         throw new ReadFileError(inputFile);
-    //     }
-    // }
-    // let compiler = new Compiler({
-    //     logger: logger.prefix('%bold', '(Compiler)'),
-    // });
-    // let outputBuffer = compiler.compile(inputBuffer);
-    // if (
-    //     !writeFile(outputFile, outputBuffer)
-    //     || !makeFileExecutable(outputFile)
-    // ) {
-    //     throw new WriteFileError(outputFile);
-    // }
-    // logger.log('written to %q successfully', outputFile);
+    if (outputFile === null) {
+        let ext = path.extname(inputFile);
+        if (ext !== EXT) {
+            throw new NoOutputFileError;
+        }
+        outputFile = inputFile.slice(0, -ext.length);
+        logger.log('output file %q', outputFile);
+    }
+    let inputFileBackup = inputFile;
+    inputFile = inputFile !== STD ? path.resolve(currentDirectory, inputFile) : inputFile;
+    if (inputFileBackup !== inputFile) {
+        logger.log('resolve %q -> %q', inputFileBackup, inputFile);
+    }
+    let outputFileBackup = outputFile;
+    outputFile = path.resolve(currentDirectory, outputFile);
+    if (outputFileBackup !== outputFile) {
+        logger.log('resolve %q -> %q', outputFileBackup, outputFile);
+    }
+    let inputBuffer;
+    if (inputFile === STD) {
+        inputBuffer = await readStream(stdinStream, true);
+    } else {
+        inputBuffer = readFile(inputFile);
+        if (inputBuffer === null) {
+            throw new ReadFileError(inputFile);
+        }
+    }
+    logger = logger.prefix('%bold', '(Compiler)');
+    let compiler = new Compiler({logger});
+    let outputBuffer = compiler.compile(inputBuffer);
+    if (
+        !writeFile(outputFile, outputBuffer)
+        || !makeFileExecutable(outputFile)
+    ) {
+        throw new WriteFileError(outputFile);
+    }
+    logger.log('written to %q successfully', outputFile);
 }
