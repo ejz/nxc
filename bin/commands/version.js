@@ -1,4 +1,4 @@
-import readJson from '../../src/utils/readJson.js';
+import readJson from '../../src/utils/fs/readJson.js';
 import InvalidArgumentError from '../../src/errors/InvalidArgumentError.js';
 import ReadJsonError from '../../src/errors/ReadJsonError.js';
 
@@ -13,5 +13,5 @@ export default function version({thisName, packageJson, consoleLog, positionals}
     }
     let version = json.version.split('-').slice(0, 2).join('-');
     let date = json.version.split('-').slice(2).join('-');
-    consoleLog('%s %s (%s)', thisName, version, date);
+    consoleLog('%s %s%s', thisName, version, date !== '' ? ' (' + date + ')' : '');
 }

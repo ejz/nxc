@@ -1,6 +1,6 @@
-import Logger, {LogLevel} from '../src/utils/Logger.js';
-import asyncExecute from '../src/utils/asyncExecute.js';
-import parseArgv from '../src/utils/parseArgv.js';
+import Logger, {LogLevel} from '../src/utils/Logger/Logger.js';
+import asyncExecute from '../src/utils/bin/asyncExecute.js';
+import parseArgv from '../src/utils/bin/parseArgv.js';
 import InvalidCommandError from '../src/errors/InvalidCommandError.js';
 import NoCommandError from '../src/errors/NoCommandError.js';
 

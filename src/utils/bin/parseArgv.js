@@ -1,5 +1,5 @@
-import InvalidArgumentError from '../errors/InvalidArgumentError.js';
-import RequiredArgumentError from '../errors/RequiredArgumentError.js';
+import InvalidArgumentError from '../../errors/InvalidArgumentError.js';
+import RequiredArgumentError from '../../errors/RequiredArgumentError.js';
 
 export default function parseArgv(argv, dict) {
     let ready = {};

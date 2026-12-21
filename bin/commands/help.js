@@ -17,7 +17,6 @@ export default function help({thisName, consoleLog, positionals}) {
         tab + 'version',
         tab + 'help',
         tab + 'compile [-o|-output <output>] [<input>]',
-        tab + 'execute [<input>]',
     ].join('\n');
     consoleLog('%s', message);
 }

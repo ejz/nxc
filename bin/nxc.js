@@ -7,9 +7,11 @@ import help from './commands/help.js';
 import compile from './commands/compile.js';
 
 const thisFile = fileURLToPath(import.meta.url);
-const commands = {version, help, compile};
 
-bootstrap({thisFile, runner: (opts) => {
-    opts.commands = commands;
-    return runner(opts);
-}});
+bootstrap({
+    thisFile,
+    runner: (opts) => {
+        opts.commands = {version, help, compile};
+        return runner(opts);
+    },
+});
