@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
+import Lexer from './Lexer.js';
 import Token from './tokens/Token.js';
 import {
     KeywordToken,
@@ -200,132 +201,30 @@ export default class Grammar {
         return [rule, innerList];
     }
 
-    tokenize(smth, lexer) {
+    tokenizeBackend(smth, lexer) {
         let [rule, innerList] = this.prepareRule(smth);
         let tokenResolver = this.getTokenResolver(rule, innerList);
         return tokenResolver(lexer);
     }
 
-    treeShake(ast) {
+    tokenize(smth, lexerOrCode) {
+        let isInternal = !(lexerOrCode instanceof Lexer);
+        let lexer = isInternal ? new Lexer(code) : lexerOrCode;
+        let token = this.tokenizeBackend(smth, lexer);
+        if (token === null || !lexer.isEof()) {
+            if (isInternal) {
+                throw new InternalError;
+            }
+            throw lexer.error();
+        }
+        return this.treeShake(token);
+    }
+
+    treeShake(token) {
         let filter = (token) => token instanceof GrammarToken;
-        ast.filter(filter).forEach((token) => {
+        token.filter(filter).forEach((token) => {
             token.unwrap();
         });
-        return ast;
+        return token;
     }
 }
-
-// function toPredicate(predicate) {
-//     let parts = predicate.split(',');
-//     let predicates = parts.map(toPredicatePart);
-//     return (token) => predicates.every((predicate) => predicate(token));
-// }
-// function toPredicatePart(part) {
-//     let negate = part.startsWith('!');
-//     part = negate ? part.slice(1) : part;
-//     let fn, arg = null;
-//     let idx = part.indexOf('=');
-//     if (idx !== -1) {
-//         arg = part.slice(idx + 1);
-//         part = part.slice(0, idx + 1);
-//     }
-//     switch (part) {
-//         case 'isEmpty': {
-//             fn = isEmpty;
-//             break;
-//         }
-//         case 'isPrimary': {
-//             fn = isPrimary;
-//             break;
-//         }
-//         case 'hasPrimary': {
-//             fn = hasPrimary;
-//             break;
-//         }
-//         case 'parent=': {
-//             fn = withParent(arg);
-//             break;
-//         }
-//         case 'parent.parent=': {
-//             fn = withParentParent(arg);
-//             break;
-//         }
-//         default: throw new InternalError;
-//     }
-//     return (token) => {
-//         let res = fn(token);
-//         return (!negate && res) || (negate && !res);
-//     };
-// }
-// ConditionalToken: 'ConditionalToken',
-// const isPrimary = (token) => token.is('StringToken', 'KeywordToken', 'Sep');
-// const isEmpty = (token) => token.children.length === 0;
-// const hasPrimary = (token) => token.children.filter(isPrimary).length !== 0;
-// const withParent = (arg) => (token) => token.parent.is(arg);
-// const withParentParent = (arg) => (token) => token.parent.parent.is(arg);
-//     rule,
-// }
-// let ruleDictionary = {};
-// let modifiedRule = originalRule.replace(/`.*?`|'.*?'|\/.*?\/\w*/g, (m) => {
-//     let [char] = m;
-//     if (char === '`') {
-//         let keyword = m.slice(1, -1);
-//         ruleDictionary
-//         // let resolver = (lexer) => lexer.eat(keyword);
-//         // return ret(name, resolver);
-//         return 'KeywordToken';
-//     }
-//     switch (char) {
-//         case '`': {
-//         }
-//         case '\'': {
-//             let string = eval(m);
-//             let resolver = (lexer) => lexer.eat(string);
-//             let name = 'StringToken';
-//             return ret(name, resolver); 
-//         }
-//         case '/': {
-//             let regex = eval(m);
-//             let resolver = (lexer) => lexer.eatRegex(regex);
-//             let name = 'RegexToken';
-//             return ret(name, resolver); 
-//         }
-//     let ret = (name, resolver) => {
-//         let factory = this.factoryGetter(name);
-//         return ref.add(factory, resolver, m);
-//     };
-//         default: {
-//             let name = m;
-//             let factory = this.factoryGetter(name, true);
-//             return ref.add(factory, (lexer) => {
-//             });
-//             //     (ctx) => {
-//             //     return this.getTokenResolver(name, ctx);
-//             //     let getter = (ctx) => {
-//             //         ctx = withCtxGetter(ctx)(m);
-//             //     };
-//             // });
-//             // resolver = this.getTokenResolver(m);
-//         }
-//     }
-// ref.readyRule = ref.rule.replace(/\w+|`.*?`|'.*?'|\/.*?\/\w*/g, (m) => {
-// // });
-// this.tokenResolvers[name] = ref;
-// let ref = {
-//     rule,
-//     self: this,
-//     originalRule,
-//     resolvers: [],
-//     add(factory, resolver) {
-//         let key = this.resolvers.length;
-//         this.resolvers.push([factory, resolver]);
-//         return key;
-//     },
-//     get(key) {
-//         return this.resolvers[key];
-//         // return (parentCtx) => {
-//         //     let childCtx = getCtx(parentCtx, ctx);
-//         //     return this.self.wrapResolver(factory, resolver);
-//         // };
-//     },
-// };

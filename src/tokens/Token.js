@@ -181,16 +181,6 @@ export default class Token {
         return child;
     }
 
-    tokenize(code, name = this.name) {
-        let lexer = new Lexer(code);
-        let token = this.grammar.tokenize(name, lexer);
-        if (token === null || !lexer.isEof()) {
-            throw new InternalError;
-        }
-        token = this.grammar.treeShake(token);
-        return token;
-    }
-
     replace(token) {
         return this.insertAfter(token, true);
     }
