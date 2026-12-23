@@ -22,6 +22,8 @@ import {
 import Program from './tokens/Program.js';
 import RegularBlock from './tokens/RegularBlock.js';
 import InlineSep from './tokens/InlineSep.js';
+import AssemblerBlock from './tokens/AssemblerBlock.js';
+import AssemblerStatement from './tokens/AssemblerStatement.js';
 import InternalError from './errors/InternalError.js';
 
 const thisDirectory = fileURLToPath(new URL('.', import.meta.url));
@@ -30,6 +32,8 @@ const tokenCtors = {
     Program,
     RegularBlock,
     InlineSep,
+    AssemblerBlock,
+    AssemblerStatement,
 };
 
 export default class Grammar {

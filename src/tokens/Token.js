@@ -184,6 +184,14 @@ export default class Token {
         return names.includes(this.name);
     }
 
+    clone() {
+        let ctor = this.constructor;
+        let token = new ctor(this.name, null, this.grammar);
+        let children = this.children.map((child) => child.clone());
+        token.setChildren(children);
+        return token;
+    }
+
     // closest(filter) {
     //     filter = toPredicate(filter);
     //     if (filter(this)) {
@@ -229,13 +237,5 @@ export default class Token {
     //     return this.insertAfter(token, undefined, 0);
     // }
 
-    // clone() {
-    //     let ctor = this.constructor;
-    //     let token = new ctor(this.name, this.lexer, this.grammar);
-    //     token.start = this.start;
-    //     token.end = this.end;
-    //     let children = this.children.map((child) => child.clone());
-    //     token.setChildren(children);
-    //     return token;
-    // }
+    
 }
