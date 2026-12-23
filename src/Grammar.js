@@ -19,13 +19,17 @@ import {
     RepeatToken,
     LookupToken,
 } from './tokens/GrammarToken.js';
-import InlineSepToken from './tokens/InlineSepToken.js';
+import Program from './tokens/Program.js';
+import RegularBlock from './tokens/RegularBlock.js';
+import InlineSep from './tokens/InlineSep.js';
 import InternalError from './errors/InternalError.js';
 
 const thisDirectory = fileURLToPath(new URL('.', import.meta.url));
 const grammarFile = path.join(thisDirectory, '.nx.g');
 const tokenCtors = {
-    InlineSep: InlineSepToken,
+    Program,
+    RegularBlock,
+    InlineSep,
 };
 
 export default class Grammar {
@@ -209,7 +213,7 @@ export default class Grammar {
 
     tokenize(smth, lexerOrCode) {
         let isInternal = !(lexerOrCode instanceof Lexer);
-        let lexer = isInternal ? new Lexer(code) : lexerOrCode;
+        let lexer = isInternal ? new Lexer(lexerOrCode) : lexerOrCode;
         let token = this.tokenizeBackend(smth, lexer);
         if (token === null || !lexer.isEof()) {
             if (isInternal) {
@@ -218,6 +222,10 @@ export default class Grammar {
             throw lexer.error();
         }
         return this.treeShake(token);
+    }
+
+    tokenizeProgram(arg) {
+        return this.tokenize('Program', arg);
     }
 
     treeShake(token) {

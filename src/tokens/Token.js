@@ -22,10 +22,20 @@ export default class Token {
         this.name = name;
         this.lexer = lexer;
         this.grammar = grammar;
-        this.start = this.lexer.position;
+        this.start = this.position;
         this.end = null;
         this.parent = null;
         this.children = [];
+    }
+
+    get position() {
+        return this.lexer !== null ? this.lexer.position : null;
+    }
+
+    set position(position) {
+        if (this.lexer !== null) {
+            this.lexer.position = position;
+        }
     }
 
     toString() {
@@ -35,12 +45,16 @@ export default class Token {
     }
 
     reset() {
-        this.lexer.position = this.start;
+        this.position = this.start;
         this.end = null;
     }
 
     fix() {
-        this.end = this.lexer.position;
+        this.end = this.position;
+    }
+
+    validate() {
+        return true;
     }
 
     finalize(children, parents) {
@@ -51,7 +65,7 @@ export default class Token {
         }
         this.fix();
         this.setChildren(children);
-        if (this.validate !== undefined && !this.validate()) {
+        if (!this.validate()) {
             this.reset();
             this.onToken(false, parents);
             return null;
@@ -86,16 +100,16 @@ export default class Token {
         // );
     }
 
-    toTree(pad = ' ') {
-        let lines = [];
-        lines.push(this.name);
-        this.children.forEach((token) => {
-            lines.push(...token.toTree(pad).map((line) => {
-                return pad + line;
-            }));
-        });
-        return lines;
-    }
+    // toTree(pad = ' ') {
+    //     let lines = [];
+    //     lines.push(this.name);
+    //     this.children.forEach((token) => {
+    //         lines.push(...token.toTree(pad).map((line) => {
+    //             return pad + line;
+    //         }));
+    //     });
+    //     return lines;
+    // }
 
     filter(filter) {
         filter = toPredicate(filter);
@@ -111,17 +125,6 @@ export default class Token {
             return walk;
         });
         return collector;
-    }
-
-    closest(filter) {
-        filter = toPredicate(filter);
-        if (filter(this)) {
-            return this;
-        }
-        if (this.parent === null) {
-            return null;
-        }
-        return this.parent.closest(filter);
     }
 
     walk(callback) {
@@ -168,10 +171,6 @@ export default class Token {
         list.splice(idx, 1);
     }
 
-    is(...names) {
-        return names.includes(this.name);
-    }
-
     getChild(n = 0) {
         let idx = n < 0 ? this.children.length + n : n;
         let child = this.children[idx];
@@ -181,41 +180,62 @@ export default class Token {
         return child;
     }
 
-    replace(token) {
-        return this.insertAfter(token, true);
+    is(...names) {
+        return names.includes(this.name);
     }
 
-    insertAfter(token, replace = false, shift = 1) {
-        let parent = this.parent;
-        if (parent === null) {
-            throw new InternalError;
-        }
-        token.parent = parent;
-        let list = parent.children;
-        let idx = list.indexOf(this);
-        if (idx === -1) {
-            throw new InternalError;
-        }
-        if (replace) {
-            token.correctTerminator();
-            list.splice(idx, 1, token);
-            this.parent = null;
-        } else {
-            list.splice(idx + shift, 0, token);
-        }
-    }
+    // closest(filter) {
+    //     filter = toPredicate(filter);
+    //     if (filter(this)) {
+    //         return this;
+    //     }
+    //     if (this.parent === null) {
+    //         return null;
+    //     }
+    //     return this.parent.closest(filter);
+    // }
 
-    insertBefore(token) {
-        return this.insertAfter(token, undefined, 0);
-    }
+    
 
-    clone() {
-        let ctor = this.constructor;
-        let token = new ctor(this.name, this.lexer, this.grammar);
-        token.start = this.start;
-        token.end = this.end;
-        let children = this.children.map((child) => child.clone());
-        token.setChildren(children);
-        return token;
-    }
+    
+
+    
+
+    // replace(token) {
+    //     return this.insertAfter(token, true);
+    // }
+
+    // insertAfter(token, replace = false, shift = 1) {
+    //     let parent = this.parent;
+    //     if (parent === null) {
+    //         throw new InternalError;
+    //     }
+    //     token.parent = parent;
+    //     let list = parent.children;
+    //     let idx = list.indexOf(this);
+    //     if (idx === -1) {
+    //         throw new InternalError;
+    //     }
+    //     if (replace) {
+    //         token.correctTerminator();
+    //         list.splice(idx, 1, token);
+    //         this.parent = null;
+    //     } else {
+    //         list.splice(idx + shift, 0, token);
+    //     }
+    // }
+
+    // insertBefore(token) {
+    //     return this.insertAfter(token, undefined, 0);
+    // }
+
+    // clone() {
+    //     let ctor = this.constructor;
+    //     let token = new ctor(this.name, this.lexer, this.grammar);
+    //     token.start = this.start;
+    //     token.end = this.end;
+    //     let children = this.children.map((child) => child.clone());
+    //     token.setChildren(children);
+    //     return token;
+    // }
 }
