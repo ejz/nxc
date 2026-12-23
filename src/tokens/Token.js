@@ -12,7 +12,7 @@ const toArray = (a) => isArray(a) ? a : [a];
 const toPredicate = (filter) => {
     if (typeof filter === 'string') {
         let names = filter.split(/\s*,\s*/);
-        filter = (token) => names.includes(token.name);
+        filter = (token) => token.is(...names);
     }
     return filter;
 };
@@ -111,7 +111,7 @@ export default class Token {
         return lines;
     }
 
-    filter(filter) {
+    find(filter, justOne = false) {
         filter = toPredicate(filter);
         let collector = [];
         this.walk((token) => {
@@ -121,10 +121,18 @@ export default class Token {
             let [walk = Walk.Continue, filt = false] = res;
             if (filt) {
                 collector.push(token);
+                if (justOne) {
+                    return Walk.Stop;
+                }
             }
             return walk;
         });
         return collector;
+    }
+
+    findOne(filter) {
+        let [token = null] = this.find(filter, true);
+        return token;
     }
 
     walk(callback) {
@@ -184,11 +192,15 @@ export default class Token {
         return names.includes(this.name);
     }
 
+    normalizeAfterClone() {
+    }
+
     clone() {
         let ctor = this.constructor;
         let token = new ctor(this.name, null, this.grammar);
         let children = this.children.map((child) => child.clone());
         token.setChildren(children);
+        token.normalizeAfterClone();
         return token;
     }
 

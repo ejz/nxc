@@ -14,6 +14,7 @@ export default class Program extends RegularBlock {
         removeAssemblerEmptyStatement = all,
         unwrapRegularBlock = all,
         splitVariableDeclaration = all,
+        splitAssignmentExpression = all,
     } = {}) {
         if (removeEmptyStatement) {
             this.removeEmptyStatement();
@@ -27,11 +28,14 @@ export default class Program extends RegularBlock {
         if (splitVariableDeclaration) {
             this.splitVariableDeclaration();
         }
+        if (splitAssignmentExpression) {
+            this.splitAssignmentExpression();
+        }
     }
 
     toExecutable(arch) {
         let elf = new Elf(arch);
-        let statements = this.filter('Statement');
+        let statements = this.find('Statement');
         for (let statement of statements) {
             if (statement.parent !== this) {
                 throw new InternalError;
@@ -46,29 +50,29 @@ export default class Program extends RegularBlock {
     }
 
     removeEmptyStatement() {
-        this.filter('EmptyStatement').forEach((token) => {
+        this.find('EmptyStatement').forEach((token) => {
             token.parent.remove();
         });
     }
 
     removeAssemblerEmptyStatement() {
-        this.filter('AssemblerEmptyStatement').forEach((token) => {
+        this.find('AssemblerEmptyStatement').forEach((token) => {
             token.parent.remove();
         });
     }
 
     unwrapRegularBlock() {
-        this.filter('RegularBlock').forEach((token) => {
+        this.find('RegularBlock').forEach((token) => {
             token.children = token.children.slice(1, -1);
             token.unwrap();
         });
     }
 
     splitVariableDeclaration() {
-        let declarations = this.filter('VariableDeclaration');
+        let declarations = this.find('VariableDeclaration');
         for (let declaration of declarations) {
             let ref = declaration;
-            let declarators = declaration.filter('VariableDeclarator');
+            let declarators = declaration.find('VariableDeclarator');
             declarators.forEach((_, i) => {
                 let newDeclaration = declaration.clone();
                 newDeclaration.onlyDeclarator(i);
@@ -79,5 +83,42 @@ export default class Program extends RegularBlock {
         declarations.forEach((declaration) => {
             declaration.remove();
         });
+        declarations = this.find('VariableDeclaration');
+        declarations.forEach((declaration) => {
+            let varInit = declaration.findOne('VariableInit');
+            if (varInit === null) {
+                return;
+            }
+            let ident = declaration.findOne('Identifier');
+            let exp = this.grammar.tokenize(
+                'ExpressionStatement',
+                ident.toString() + varInit.toString(),
+            );
+            exp.normalizeTerminator();
+            declaration.insertAfter(exp);
+            varInit.remove();
+        });
+    }
+
+    splitAssignmentExpression() {
+        this.find('ExpressionStatement').forEach((statement) => {
+            let expression = statement.getChild().getChild();
+            if (!expression.is('AssignmentExpression')) {
+                return;
+            }
+            let [ident, oper, expr] = expression.children.filter((t) => !t.is('Sep'));
+            if (expr.getChild().is('AssignmentExpression')) {
+                
+            }
+            // console.log({ident: ident.toTree(), oper: oper.toTree(), expr: expr.toTree()});
+        });
+        // (token) => {
+        //     if (!token.is()) {
+        //         return false;
+        //     }
+        //     return true;
+        //     // 'AssignmentExpression'
+        // });
+        // AssignmentExpression
     }
 }

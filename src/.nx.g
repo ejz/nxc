@@ -22,6 +22,11 @@ Int -> Sign? Num
 Sign -> '+' | '-'
 Terminator -> InlineSep* (';' | Eof | ?(Sep | '}'))
 Identifier -> /^[_a-zA-Z][_a-zA-Z0-9]*/
+Literal -> SingleQuotedLiteral | DoubleQuotedLiteral
+SingleQuotedLiteral -> "'" SingleQuotedLiteralBody "'"
+DoubleQuotedLiteral -> '"' DoubleQuotedLiteralBody '"'
+SingleQuotedLiteralBody -> !
+DoubleQuotedLiteralBody -> !
 
 # Statement
 
@@ -41,7 +46,11 @@ RegularBlock -> '{'
 # ExpressionStatement
 
 ExpressionStatement -> Expression Terminator
-Expression -> AssignmentExpression | Identifier
+Expression ->
+    AssignmentExpression
+    | Identifier
+    | Literal
+    | '(' Sep* Expression Sep* ')'
 AssignmentExpression -> Identifier Sep* AssignmentOperator Sep* ^ Expression
 AssignmentOperator -> '='
 

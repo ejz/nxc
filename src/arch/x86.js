@@ -924,9 +924,9 @@ export function sibAware(asmArg) {
     }
     asmArg.sib = null;
     let sib = {};
-    let operations = asmArg.filter('AssemblerSibOperation');
+    let operations = asmArg.find('AssemblerSibOperation');
     operations = operations.map((operation) => operation.toString());
-    let operands = asmArg.filter('AssemblerSibOperand');
+    let operands = asmArg.find('AssemblerSibOperand');
     for (let i = 0; i < operands.length; i++) {
         let operand = operands[i];
         let nextOperand = operands[i + 1] ?? null;

@@ -19,12 +19,14 @@ import {
     RepeatToken,
     LookupToken,
 } from './tokens/GrammarToken.js';
+import {SingleQuotedLiteralBody, DoubleQuotedLiteralBody} from './tokens/QuotedLiteralBody.js';
 import Program from './tokens/Program.js';
 import RegularBlock from './tokens/RegularBlock.js';
 import InlineSep from './tokens/InlineSep.js';
 import AssemblerBlock from './tokens/AssemblerBlock.js';
 import AssemblerStatement from './tokens/AssemblerStatement.js';
 import VariableDeclaration from './tokens/VariableDeclaration.js';
+import ExpressionStatement from './tokens/ExpressionStatement.js';
 import InternalError from './errors/InternalError.js';
 
 const thisDirectory = fileURLToPath(new URL('.', import.meta.url));
@@ -36,6 +38,9 @@ const tokenCtors = {
     AssemblerBlock,
     AssemblerStatement,
     VariableDeclaration,
+    SingleQuotedLiteralBody,
+    DoubleQuotedLiteralBody,
+    ExpressionStatement,
 };
 
 export default class Grammar {
@@ -76,9 +81,21 @@ export default class Grammar {
             let {rule: newRule, innerList: newInnerList, ctor} = this.tokenMetas[name];
             return (lexer) => {
                 let token = new ctor(name, lexer, this);
-                let resolver = this.getTokenResolver(newRule, newInnerList, ...globalParents, ...localParents, token);
-                let child = resolver(lexer);
-                return token.finalize(child, [].concat(globalParents, localParents));
+                let value;
+                if (newRule === '!') {
+                    value = token.eat();
+                } else {
+                    let resolver = this.getTokenResolver(
+                        newRule,
+                        newInnerList,
+                        ...globalParents,
+                        ...localParents,
+                        token,
+                    );
+                    value = resolver(lexer);
+                }
+                let parents = [].concat(globalParents, localParents);
+                return token.finalize(value, parents);
             };
         };
         if (rule.includes('|')) {
@@ -160,10 +177,10 @@ export default class Grammar {
                 return innerList.push(elem) - 1;
             });
         }
-        rule = rule.replace(/`.*?`|'.*?'|\/.*?\/\w*/g, (name) => {
+        rule = rule.replace(/`.*?`|'.*?'|".*?"|\/.*?\/\w*/g, (name) => {
             let [char] = name;
-            let idx = "`'/".indexOf(char);
-            let ctor = [KeywordToken, StringToken, RegexToken][idx];
+            let idx = "`'\"/".indexOf(char);
+            let ctor = [KeywordToken, StringToken, StringToken, RegexToken][idx];
             let elem = (...parents) => (lexer) => {
                 let token = new ctor(name, lexer, this);
                 let value = token.eat();
@@ -236,7 +253,8 @@ export default class Grammar {
 
     treeShake(token) {
         let filter = (token) => token instanceof GrammarToken;
-        token.filter(filter).forEach((token) => {
+        let tokens = token.find(filter);
+        tokens.forEach((token) => {
             token.unwrap();
         });
         return token;

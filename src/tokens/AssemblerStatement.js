@@ -7,7 +7,7 @@ const toArray = (a) => isArray(a) ? a : [a];
 export default class AssemblerStatement extends Token {
     toBuffer(arch) {
         let child = this.getChild();
-        let assemblerArguments = child.filter('AssemblerArgument');
+        let assemblerArguments = child.find('AssemblerArgument');
         let toBufferChild = (ins) => {
             return this.toBufferChild(arch, ins, assemblerArguments);
         };
@@ -15,7 +15,7 @@ export default class AssemblerStatement extends Token {
             return this.getScheme(arch, ins, assemblerArguments);
         };
         if (child.is('AssemblerOperation')) {
-            let [operationName] = child.filter('AssemblerOperationName');
+            let operationName = child.findOne('AssemblerOperationName');
             operationName = operationName.toString();
             let scheme = getScheme(operationName);
             if (scheme === undefined) {
@@ -26,9 +26,9 @@ export default class AssemblerStatement extends Token {
         if (!child.is('AssemblerInstruction')) {
             throw new InternalError;
         }
-        let [instructionName] = child.filter('AssemblerInstructionName');
+        let instructionName = child.findOne('AssemblerInstructionName');
         instructionName = instructionName.toString();
-        let [operandSize = null] = child.filter('AssemblerInstructionOperandSize');
+        let operandSize = child.findOne('AssemblerInstructionOperandSize');
         operandSize = operandSize === null ? null : operandSize.toString().slice(1);
         if (operandSize === null) {
             let scheme = getScheme(instructionName);
@@ -79,7 +79,7 @@ export default class AssemblerStatement extends Token {
         ins = typeof ins === 'function' ? ins(myArguments) : ins;
         return [].concat(...toArray(ins).map((ins) => {
             let asmStatement = this.grammar.tokenize(this.name, ins);
-            asmStatement.filter('AssemblerReference').forEach((ref) => {
+            asmStatement.find('AssemblerReference').forEach((ref) => {
                 let i = ref.toString().slice(1);
                 let arg = myArguments[i];
                 if (arg === undefined) {

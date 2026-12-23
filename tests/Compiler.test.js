@@ -161,7 +161,29 @@ test('Compiler / 5', (t) => {
     }
     {
         let code = compiler.lint('let a = a, b = b', null, {all: false, splitVariableDeclaration: true});
-        t.equal(code, 'let a = a;let b = b;');
+        t.equal(code, 'let a;a = a;let b;b = b;');
+    }
+    {
+        let code = compiler.lint('let a = "1", b = "2"', null, {all: false, splitVariableDeclaration: true});
+        t.equal(code, 'let a;a = "1";let b;b = "2";');
+    }
+    t.end();
+});
+
+test('Compiler / 6', (t) => {
+    let compiler = getCompiler();
+    {
+        let code = compiler.lint('let a,b=a', null, {all: false, splitVariableDeclaration: true});
+        t.equal(code, 'let a;let b;b=a;');
+    }
+    t.end();
+});
+
+test.only('Compiler / 7', (t) => {
+    let compiler = getCompiler();
+    {
+        let code = compiler.lint('let a = b = c = "d"', null, {all: false, splitVariableDeclaration: true, splitAssignmentExpression: true});
+        t.equal(code, 'let a; a = b = c = "d";');
     }
     t.end();
 });

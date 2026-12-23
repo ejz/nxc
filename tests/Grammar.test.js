@@ -368,6 +368,13 @@ test('Grammar / 6', (t) => {
         ['AssemblerStatement', 'ins1', 'ins1'],
         ['AssemblerStatement', 'ins1\nins2', 'ins1'],
         ['AssemblerStatement', 'ins1 arg1', 'ins1 arg1'],
+        ['ExpressionStatement', 'a = b = c', 'a = b = c'],
+        ['Literal', '""'],
+        ['Literal', '\'\''],
+        ['Literal', '"a"'],
+        ['Literal', '\'a\''],
+        ['Literal', '"\\""'],
+        ['Literal', "'\\''"],
     ];
     for (let [tt, input, expected = input] of cases) {
         let lexer = new Lexer(input);

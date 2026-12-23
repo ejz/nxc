@@ -2,13 +2,13 @@ import TerminatorAwareToken from './TerminatorAwareToken.js';
 
 export default class VariableDeclaration extends TerminatorAwareToken {
     onlyDeclarator(n) {
-        let declarators = this.filter('VariableDeclarator');
+        let declarators = this.find('VariableDeclarator');
         declarators.forEach((declarator, i) => {
             if (i !== n) {
                 declarator.remove();
             }
         });
-        this.filter('Comma').forEach((comma) => {
+        this.find('Comma').forEach((comma) => {
             comma.remove();
         });
     }

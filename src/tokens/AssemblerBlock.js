@@ -7,11 +7,11 @@ export default class AssemblerBlock extends Token {
         let offset = 0;
         let chunks = [];
         let callbacks = [];
-        let statements = this.filter('AssemblerStatement');
+        let statements = this.find('AssemblerStatement');
         for (let statement of statements) {
             let child = statement.getChild();
             if (child.is('AssemblerLabelStatement')) {
-                let [label] = child.filter('AssemblerLabelName');
+                let label = child.findOne('AssemblerLabelName');
                 let name = label.toString();
                 if (labels[name] !== undefined) {
                     throw new InvalidLabelNameError;
@@ -19,9 +19,9 @@ export default class AssemblerBlock extends Token {
                 labels[name] = offset;
                 continue;
             }   
-            let [asmLabel = null] = child.filter('AssemblerLabel');
+            let asmLabel = child.findOne('AssemblerLabel');
             if (asmLabel !== null && asmLabel.parent.is('AssemblerInstruction', 'AssemblerOperation')) {
-                let [label] = child.filter('AssemblerLabelName');
+                let label = child.findOne('AssemblerLabelName');
                 let name = label.toString();
                 if (labels[name] !== undefined) {
                     throw new InvalidLabelNameError;
