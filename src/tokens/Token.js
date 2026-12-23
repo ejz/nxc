@@ -203,39 +203,31 @@ export default class Token {
     //     return this.parent.closest(filter);
     // }
 
+    replace(token) {
+        return this.insertAfter(token, null);
+    }
     
+    insertAfter(token, shift = 1) {
+        let parent = this.parent;
+        if (parent === null) {
+            throw new InternalError;
+        }
+        token.parent = parent;
+        let list = parent.children;
+        let idx = list.indexOf(this);
+        if (idx === -1) {
+            throw new InternalError;
+        }
+        if (shift === null) { // replace
+            // token.correctTerminator();
+            list.splice(idx, 1, token);
+            this.parent = null;
+        } else {
+            list.splice(idx + shift, 0, token);
+        }
+    }
 
-    
-
-    
-
-    // replace(token) {
-    //     return this.insertAfter(token, true);
-    // }
-
-    // insertAfter(token, replace = false, shift = 1) {
-    //     let parent = this.parent;
-    //     if (parent === null) {
-    //         throw new InternalError;
-    //     }
-    //     token.parent = parent;
-    //     let list = parent.children;
-    //     let idx = list.indexOf(this);
-    //     if (idx === -1) {
-    //         throw new InternalError;
-    //     }
-    //     if (replace) {
-    //         token.correctTerminator();
-    //         list.splice(idx, 1, token);
-    //         this.parent = null;
-    //     } else {
-    //         list.splice(idx + shift, 0, token);
-    //     }
-    // }
-
-    // insertBefore(token) {
-    //     return this.insertAfter(token, undefined, 0);
-    // }
-
-    
+    insertBefore(token) {
+        return this.insertAfter(token, 0);
+    }
 }

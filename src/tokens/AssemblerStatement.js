@@ -78,7 +78,7 @@ export default class AssemblerStatement extends Token {
     toBufferChild(arch, ins, myArguments) {
         ins = typeof ins === 'function' ? ins(myArguments) : ins;
         return [].concat(...toArray(ins).map((ins) => {
-            let asmStatement = this.tokenize(ins);
+            let asmStatement = this.grammar.tokenize(this.name, ins);
             asmStatement.filter('AssemblerReference').forEach((ref) => {
                 let i = ref.toString().slice(1);
                 let arg = myArguments[i];

@@ -12,6 +12,7 @@ export default class Program extends RegularBlock {
         all = true,
         removeEmptyStatement = all,
         removeAssemblerEmptyStatement = all,
+        unwrapRegularBlock = all,
     } = {}) {
         if (removeEmptyStatement) {
             this.filter('EmptyStatement').forEach((token) => {
@@ -21,6 +22,12 @@ export default class Program extends RegularBlock {
         if (removeAssemblerEmptyStatement) {
             this.filter('AssemblerEmptyStatement').forEach((token) => {
                 token.parent.remove();
+            });
+        }
+        if (unwrapRegularBlock) {
+            this.filter('RegularBlock').forEach((token) => {
+                token.children = token.children.slice(1, -1);
+                token.unwrap();
             });
         }
     }
