@@ -1,7 +1,7 @@
 import tape from 'tape';
 import tapePromise from 'tape-promise';
 
-import decodeBuffer, {bom} from '../../src/utils/decodeBuffer.js';
+import decodeBuffer from '../../../src/utils/decodeBuffer.js';
 
 const test = tapePromise.default(tape);
 const val = '\uFFFD';
