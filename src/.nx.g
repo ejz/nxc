@@ -41,7 +41,9 @@ RegularBlock -> '{'
 # ExpressionStatement
 
 ExpressionStatement -> Expression Terminator
-Expression -> VariableName
+Expression -> AssignmentExpression | Identifier
+AssignmentExpression -> Identifier Sep* AssignmentOperator Sep* ^ Expression
+AssignmentOperator -> '='
 
 # Declaration
 
@@ -50,9 +52,8 @@ VariableDeclaration ->
     `let` Sep+
     VariableDeclarator
     (Comma VariableDeclarator)* Terminator
-VariableDeclarator -> VariableName VariableInit?
-VariableName -> Identifier
-VariableInit -> Sep* '=' ^ Sep* Expression
+VariableDeclarator -> Identifier VariableInit?
+VariableInit -> Sep* '=' Sep* Expression
 
 # AssemblerBlock
 

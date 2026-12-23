@@ -16,36 +16,16 @@ export default class Program extends RegularBlock {
         splitVariableDeclaration = all,
     } = {}) {
         if (removeEmptyStatement) {
-            this.filter('EmptyStatement').forEach((token) => {
-                token.parent.remove();
-            });
+            this.removeEmptyStatement();
         }
         if (removeAssemblerEmptyStatement) {
-            this.filter('AssemblerEmptyStatement').forEach((token) => {
-                token.parent.remove();
-            });
+            this.removeAssemblerEmptyStatement();
         }
         if (unwrapRegularBlock) {
-            this.filter('RegularBlock').forEach((token) => {
-                token.children = token.children.slice(1, -1);
-                token.unwrap();
-            });
+            this.unwrapRegularBlock();
         }
         if (splitVariableDeclaration) {
-            let declarations = this.filter('VariableDeclaration');
-            for (let declaration of declarations) {
-                let ref = declaration;
-                let declarators = declaration.filter('VariableDeclarator');
-                declarators.forEach((_, i) => {
-                    let newDeclaration = declaration.clone();
-                    newDeclaration.onlyDeclarator(i);
-                    ref.insertAfter(newDeclaration);
-                    ref = newDeclaration;
-                });
-            }
-            declarations.forEach((declaration) => {
-                declaration.remove();
-            });
+            this.splitVariableDeclaration();
         }
     }
 
@@ -63,5 +43,41 @@ export default class Program extends RegularBlock {
             elf.push(assemblerBlock.toBuffer(arch));
         }
         return elf;
+    }
+
+    removeEmptyStatement() {
+        this.filter('EmptyStatement').forEach((token) => {
+            token.parent.remove();
+        });
+    }
+
+    removeAssemblerEmptyStatement() {
+        this.filter('AssemblerEmptyStatement').forEach((token) => {
+            token.parent.remove();
+        });
+    }
+
+    unwrapRegularBlock() {
+        this.filter('RegularBlock').forEach((token) => {
+            token.children = token.children.slice(1, -1);
+            token.unwrap();
+        });
+    }
+
+    splitVariableDeclaration() {
+        let declarations = this.filter('VariableDeclaration');
+        for (let declaration of declarations) {
+            let ref = declaration;
+            let declarators = declaration.filter('VariableDeclarator');
+            declarators.forEach((_, i) => {
+                let newDeclaration = declaration.clone();
+                newDeclaration.onlyDeclarator(i);
+                ref.insertAfter(newDeclaration);
+                ref = newDeclaration;
+            });
+        }
+        declarations.forEach((declaration) => {
+            declaration.remove();
+        });
     }
 }
