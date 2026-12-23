@@ -1,7 +1,6 @@
 import tape from 'tape';
 import tapePromise from 'tape-promise';
 
-import Token from '../src/tokens/Token.js';
 import Lexer from '../src/Lexer.js';
 import Grammar from '../src/Grammar.js';
 
@@ -89,7 +88,7 @@ test('Grammar / 1', (t) => {
         let lexer = new Lexer(input);
         let token, error = false;
         try {
-            token = grammar.tokenize(tt, lexer);
+            token = grammar.tokenizeBackend(tt, lexer);
         } catch {
             error = true;
             token = null;
@@ -252,16 +251,16 @@ test('Grammar / 3', (t) => {
     ];
     for (let [tt, input, tree] of cases1) {
         let lexer = new Lexer(input);
-        let ast = grammar.tokenize(tt, lexer);
+        let token = grammar.tokenizeBackend(tt, lexer);
         t.equals(lexer.isEof(), true);
-        t.deepEqual(ast.toTree(' '), tree);
+        t.deepEqual(token.toTree(' '), tree);
     }
     for (let [tt, input, tree] of cases2) {
         let lexer = new Lexer(input);
-        let ast = grammar.tokenize(tt, lexer);
+        let token = grammar.tokenizeBackend(tt, lexer);
         t.equals(lexer.isEof(), true);
-        ast = grammar.treeShake(ast);
-        t.deepEqual(ast.toTree(' '), tree);
+        token = grammar.treeShake(token);
+        t.deepEqual(token.toTree(' '), tree);
     }
     t.end();
 });
@@ -279,7 +278,7 @@ test('Grammar / 4', (t) => {
     ];
     for (let [tt, input, tail = ''] of cases) {
         let lexer = new Lexer(input);
-        let token = grammar.tokenize(tt, lexer);
+        let token = grammar.tokenizeBackend(tt, lexer);
         t.equals(token.toString(), input.slice(0, tail.length === 0 ? undefined : -tail.length));
         t.equals(lexer.tail, tail);
     }
@@ -304,7 +303,7 @@ test('Grammar / 5', (t) => {
     ];
     for (let [tt, input, error = false] of cases) {
         let lexer = new Lexer(input);
-        let fn = () => grammar.tokenize(tt, lexer);
+        let fn = () => grammar.tokenizeBackend(tt, lexer);
         if (error) {
             t.throws(fn);
             continue;
@@ -374,7 +373,7 @@ test('Grammar / 6', (t) => {
     ];
     for (let [tt, input, expected = input] of cases) {
         let lexer = new Lexer(input);
-        let token = grammar.tokenize(tt, lexer);
+        let token = grammar.tokenizeBackend(tt, lexer);
         t.equals(token.toString(), expected);
     }
     t.end();
@@ -389,7 +388,7 @@ test('Grammar / 7', (t) => {
     ];
     for (let [tt, input, expected = input] of cases) {
         let lexer = new Lexer(input);
-        let token = grammar.tokenize(tt, lexer);
+        let token = grammar.tokenizeBackend(tt, lexer);
         t.equals(token.toString(), expected);
     }
     t.end();

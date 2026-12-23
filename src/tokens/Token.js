@@ -100,16 +100,16 @@ export default class Token {
         // );
     }
 
-    // toTree(pad = ' ') {
-    //     let lines = [];
-    //     lines.push(this.name);
-    //     this.children.forEach((token) => {
-    //         lines.push(...token.toTree(pad).map((line) => {
-    //             return pad + line;
-    //         }));
-    //     });
-    //     return lines;
-    // }
+    toTree(pad = ' ') {
+        let lines = [];
+        lines.push(this.name);
+        this.children.forEach((token) => {
+            lines.push(...token.toTree(pad).map((line) => {
+                return pad + line;
+            }));
+        });
+        return lines;
+    }
 
     filter(filter) {
         filter = toPredicate(filter);
