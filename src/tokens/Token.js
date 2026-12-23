@@ -219,7 +219,6 @@ export default class Token {
             throw new InternalError;
         }
         if (shift === null) { // replace
-            // token.correctTerminator();
             list.splice(idx, 1, token);
             this.parent = null;
         } else {

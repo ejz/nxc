@@ -13,6 +13,7 @@ export default class Program extends RegularBlock {
         removeEmptyStatement = all,
         removeAssemblerEmptyStatement = all,
         unwrapRegularBlock = all,
+        splitVariableDeclaration = all,
     } = {}) {
         if (removeEmptyStatement) {
             this.filter('EmptyStatement').forEach((token) => {
@@ -28,6 +29,22 @@ export default class Program extends RegularBlock {
             this.filter('RegularBlock').forEach((token) => {
                 token.children = token.children.slice(1, -1);
                 token.unwrap();
+            });
+        }
+        if (splitVariableDeclaration) {
+            let declarations = this.filter('VariableDeclaration');
+            for (let declaration of declarations) {
+                let ref = declaration;
+                let declarators = declaration.filter('VariableDeclarator');
+                declarators.forEach((_, i) => {
+                    let newDeclaration = declaration.clone();
+                    newDeclaration.onlyDeclarator(i);
+                    ref.insertAfter(newDeclaration);
+                    ref = newDeclaration;
+                });
+            }
+            declarations.forEach((declaration) => {
+                declaration.remove();
             });
         }
     }

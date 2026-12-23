@@ -28,4 +28,13 @@ export default class Compiler {
         let elf = program.toExecutable(x86);
         return elf.toBuffer();
     }
+
+    lint(buffer, lintOptions = null, modifyProgramOptions = null) {
+        let lexer = this.getLexer(buffer);
+        let program = this.grammar.tokenizeProgram(lexer);
+        if (modifyProgramOptions !== null) {
+            program.modifyProgram(modifyProgramOptions);
+        }
+        return program.toString(lintOptions);
+    }
 }

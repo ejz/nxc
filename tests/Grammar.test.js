@@ -333,8 +333,6 @@ test('Grammar / 6', (t) => {
         ['Sep', ' \t '],
         ['Sep', '\r\n'],
         ['InlineSep', ' '],
-        ['NotInlineSep', '\n'],
-        ['NotInlineSep', '\r'],
         ['Program', '{}'],
         ['Program', ' {/* */} '],
         ['Program', ' {//\n} '],

@@ -6,7 +6,6 @@ Program -> Sep* (Statement Sep*)*
 
 Sep -> Space | Newline+ | Comment
 InlineSep -> Sep
-NotInlineSep -> InlineSep* Sep
 Space -> /^[ \t]+/
 Newline -> '\r\n' | '\r' | '\n'
 Comment -> SinglelineComment | MultilineComment
@@ -21,9 +20,7 @@ OctNum -> /^0[oO][0-7]+/
 Num -> BinNum | OctNum | HexNum | DecNum
 Int -> Sign? Num
 Sign -> '+' | '-'
-End -> (Sep* (Eof | '}')) | NotInlineSep
-Terminator -> InlineSep* ';'
-TerminatorEnd -> Terminator | ?End
+Terminator -> InlineSep* (';' | Eof | ?(Sep | '}'))
 Identifier -> /^[_a-zA-Z][_a-zA-Z0-9]*/
 
 # Statement
@@ -43,13 +40,16 @@ RegularBlock -> '{'
 
 # ExpressionStatement
 
-ExpressionStatement -> Expression TerminatorEnd
+ExpressionStatement -> Expression Terminator
 Expression -> VariableName
 
 # Declaration
 
 Declaration -> VariableDeclaration
-VariableDeclaration -> `let` Sep+ VariableDeclarator (Comma VariableDeclarator)* TerminatorEnd
+VariableDeclaration ->
+    `let` Sep+
+    VariableDeclarator
+    (Comma VariableDeclarator)* Terminator
 VariableDeclarator -> VariableName VariableInit?
 VariableName -> Identifier
 VariableInit -> Sep* '=' ^ Sep* Expression
@@ -66,14 +66,14 @@ AssemblerStatement ->
     | AssemblerLabelStatement
     | AssemblerOperation
     | AssemblerInstruction
-AssemblerLabelStatement -> AssemblerLabel TerminatorEnd
+AssemblerLabelStatement -> AssemblerLabel Terminator
 AssemblerEmptyStatement -> ';'
 AssemblerInstruction ->
     (AssemblerLabel InlineSep+)?
     AssemblerInstructionName
     AssemblerInstructionOperandSize?
     (InlineSep+ AssemblerArguments)?
-    TerminatorEnd
+    Terminator
 AssemblerInstructionName -> AssemblerInstructionNamePart ('.' AssemblerInstructionNamePart)*
 AssemblerInstructionNamePart -> /^[a-zA-Z][a-zA-Z0-9]*/
 AssemblerInstructionOperandSize -> '.' DecNum
@@ -110,7 +110,7 @@ AssemblerOperation ->
     Sep* AssemblerOperationName Sep*
     ^
     AssemblerArguments
-    TerminatorEnd
+    Terminator
 AssemblerOperationName -> '=' | '++' | '--' | '!='
 AssemblerLabel -> AssemblerLabelName ':'
 AssemblerLabelName -> Identifier

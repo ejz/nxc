@@ -6,9 +6,9 @@ import tapePromise from 'tape-promise';
 
 import Compiler from '../src/Compiler.js';
 import Lexer from '../src/Lexer.js';
-import Logger from '../src/utils/Logger.js';
-import writeFile from '../src/utils/writeFile.js';
-import tmp from '../src/utils/tmp.js';
+import Logger from '../src/utils/Logger/Logger.js';
+import writeFile from '../src/utils/fs/writeFile.js';
+import tmp from '../src/utils/fs/tmp.js';
 import {sibAware} from '../src/arch/x86.js';
 
 const test = tapePromise.default(tape);
@@ -33,7 +33,7 @@ const caught = (fn) => {
 const binTmp = tmp('tmp-', '.bin');
 const objdump = 'objdump --no-show-raw-insn -b binary -M intel -m i386 -D %s';
 
-test('Compiler / 1', async (t) => {
+test('Compiler / 1', (t) => {
     let compiler = getCompiler();
     t.throws(() => compiler.compile([128]));
     t.throws(() => compiler.compile('/*'));
@@ -46,15 +46,15 @@ test('Compiler / 1', async (t) => {
 test('Compiler / 2', (t) => {
     let compiler = getCompiler();
     {
-        let code = compiler.lint('{;}/* */;', {doRemoveEmptyStatement: true});
+        let code = compiler.lint('{;}/* */;', null, {all: false, removeEmptyStatement: true});
         t.equal(code, '{}/* */');
     }
     {
-        let code = compiler.lint('asm{;}', {doRemoveAssemblerEmptyStatement: true});
+        let code = compiler.lint('asm{;}', null, {all: false, removeAssemblerEmptyStatement: true});
         t.equal(code, 'asm{}');
     }
     {
-        let code = compiler.lint('{asm{;}{/*1*/asm{;;}/*2*/asm{;;;}/*3*/}}/* */;', {doUnwrapRegularBlock: true});
+        let code = compiler.lint('{asm{;}{/*1*/asm{;;}/*2*/asm{;;;}/*3*/}}/* */;', null, {all: false, unwrapRegularBlock: true});
         t.equal(code, 'asm{;}/*1*/asm{;;}/*2*/asm{;;;}/*3*//* */;');
     }
     t.end();
@@ -76,13 +76,12 @@ test('Compiler / 3', (t) => {
         ['[eax - -1]', {base: 'eax', disp: '1'}],
     ];
     for (let [code, sib] of cases) {
-        let grammar = compiler.getGrammar();
         let lexer = new Lexer(code);
-        let ast = grammar.tokenize('AssemblerArgument', lexer);
-        t.ok(ast !== null);
-        ast = grammar.treeShake(ast);
-        sibAware(ast);
-        t.deepEqual(ast.sib, sib);
+        let token = compiler.grammar.tokenizeBackend('AssemblerArgument', lexer);
+        t.ok(token !== null);
+        token = compiler.grammar.treeShake(token);
+        sibAware(token);
+        t.deepEqual(token.sib, sib);
     }
     t.end();
 });
@@ -154,11 +153,15 @@ test('Compiler / 4', (t) => {
     t.end();
 });
 
-test.only('Compiler / 5', (t) => {
+test('Compiler / 5', (t) => {
     let compiler = getCompiler();
     {
-        let code = compiler.lint('let a, b', {doVariableDeclaration: true});
-        t.equal(code, '{}/* */');
+        let code = compiler.lint('let a,b', null, {all: false, splitVariableDeclaration: true});
+        t.equal(code, 'let a;let b;');
+    }
+    {
+        let code = compiler.lint('let a = a, b = b', null, {all: false, splitVariableDeclaration: true});
+        t.equal(code, 'let a = a;let b = b;');
     }
     t.end();
 });
