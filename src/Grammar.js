@@ -42,6 +42,12 @@ const tokenCtors = {
     DoubleQuotedLiteralBody,
     ExpressionStatement,
 };
+const operators = {
+    '=': {
+        precedence: 1,
+        rank: 2,
+    },
+};
 
 export default class Grammar {
     constructor({
@@ -251,6 +257,18 @@ export default class Grammar {
         return this.tokenize('Program', arg);
     }
 
+    tokenizeIdentifier(arg) {
+        return this.tokenize('Identifier', arg);
+    }
+
+    tokenizeExpression(arg) {
+        return this.tokenize('Expression', arg);
+    }
+
+    tokenizeStatement(arg) {
+        return this.tokenize('Statement', arg);
+    }
+
     treeShake(token) {
         let filter = (token) => token instanceof GrammarToken;
         let tokens = token.find(filter);
@@ -258,5 +276,64 @@ export default class Grammar {
             token.unwrap();
         });
         return token;
+    }
+
+    toPostfix(infix) {
+        let output = [];
+        let stack = [];
+        for (let part of infix) {
+            if (part === '(') {
+                stack.push(part);
+                continue;
+            }
+            if (part === ')') {
+                while (stack[stack.length - 1] !== '(') {
+                    output.push(stack.pop());
+                }
+                stack.pop();
+                continue;
+            }
+            if (typeof part === 'number') {
+                output.push(part);
+                continue;
+            }
+            let o1 = part;
+            let o2 = stack[stack.length - 1];
+            while (
+                operators[o2] !== undefined
+                && operators[o1].precedence <= operators[o2].precedence
+            ) {
+                output.push(stack.pop());
+                o2 = stack[stack.length - 1];
+            }
+            stack.push(o1);
+        }
+        while (stack.length !== 0) {
+            output.push(stack.pop());
+        }
+        return output;
+    }
+
+    resolvePostfix(postfix, resolve) {
+        while (true) {
+            let idx = postfix.findIndex((o) => typeof o !== 'number');
+            if (idx === -1) {
+                break;
+            }
+            let operator = postfix[idx];
+            let ref = operators[operator];
+            if (ref === undefined) {
+                throw new InternalError;
+            }
+            let part = postfix.slice(idx - ref.rank, idx);
+            if (part.length !== ref.rank) {
+                throw new InternalError;
+            }
+            postfix.splice(idx - ref.rank, ref.rank + 1, resolve(operator, part));
+        }
+        if (postfix.length !== 1) {
+            throw new InternalError;
+        }
+        return postfix.shift();
     }
 }

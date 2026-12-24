@@ -9,6 +9,7 @@ import Lexer from '../src/Lexer.js';
 import Logger from '../src/utils/Logger/Logger.js';
 import writeFile from '../src/utils/fs/writeFile.js';
 import tmp from '../src/utils/fs/tmp.js';
+import AlreadyDeclaredVariableError from '../src/errors/AlreadyDeclaredVariableError.js';
 import {sibAware} from '../src/arch/x86.js';
 
 const test = tapePromise.default(tape);
@@ -179,11 +180,19 @@ test('Compiler / 6', (t) => {
     t.end();
 });
 
-test.only('Compiler / 7', (t) => {
+test('Compiler / 7', (t) => {
     let compiler = getCompiler();
     {
-        let code = compiler.lint('let a = b = c = "d"', null, {all: false, splitVariableDeclaration: true, splitAssignmentExpression: true});
-        t.equal(code, 'let a; a = b = c = "d";');
+        let error = caught(() => compiler.lint('let a;let a;', null, {all: false, splitVariableDeclaration: true, normalizeExpression: true}));
+        t.ok(error instanceof AlreadyDeclaredVariableError);
+    }
+    {
+        let code = compiler.lint('let a = b = c = "d"', null, {all: false, splitVariableDeclaration: true, normalizeExpression: true});
+        t.equal(code, 'let a;c="d";b=c;a=b;a;');
+    }
+    {
+        let code = compiler.lint('"a";"b"', null, {all: false, splitVariableDeclaration: true, normalizeExpression: true});
+        t.equal(code, 'let _1;let _0;_0="a";_0;_1="b";_1;');
     }
     t.end();
 });
