@@ -6,12 +6,12 @@ export default class ValueToken extends Token {
         this.value = '';
     }
 
-    finalize(value, parents) {
+    finalize(value, ...rest) {
         if (value === null) {
-            return super.finalize(null, parents);
+            return super.finalize(null, ...rest);
         }
         this.value = value;
-        return super.finalize([], parents);
+        return super.finalize([], ...rest);
     }
 
     clone() {
@@ -21,7 +21,8 @@ export default class ValueToken extends Token {
     }
 
     toString() {
-        return this.value;
+        let content = this.value;
+        return this.wrapString(content);
     }
 }
 

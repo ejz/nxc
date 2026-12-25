@@ -1,29 +1,61 @@
 import bufferCursor from './utils/buffer/bufferCursor.js';
 
+export const entry = 0x80000000;
+
 export default class Elf {
     constructor(arch) {
         this.arch = arch;
-        this.buffers = [];
+        this.codeSegmentBuffer = Buffer.from([]);
+        this.dataSegmentBuffer = Buffer.from([]);
     }
 
-    push(buffer) {
-        this.buffers.push(buffer);
+    setCodeSegmentBuffer(buffer) {
+        this.codeSegmentBuffer = buffer;
+    }
+
+    setDataSegmentBuffer(buffer) {
+        this.dataSegmentBuffer = buffer;
     }
 
     toBuffer() {
-        let size = this.buffers.reduce((acc, buf) => acc + buf.length, 0);
-        let header = this.getHeader(size);
-        return Buffer.concat([header, ...this.buffers]);
+        return Buffer.concat([
+            this.getHeader(),
+            this.codeSegmentBuffer,
+            this.dataSegmentBuffer,
+        ]);
     }
 
-    getHeader(codeSize) {
-        let entry = 0x80000000;
-        let e_phnum = 1;
+    getHeader() {
+        let codeSize = this.codeSegmentBuffer.length;
+        let dataSize = this.dataSegmentBuffer.length;
         let e_phentsize = 0x20;
         let e_phoff = 0x40;
+        let e_phnum = 2;
         let size = e_phoff + e_phnum * e_phentsize;
         let buffer = Buffer.alloc(size, 0);
         let cursor = bufferCursor(buffer);
+        let sections = [
+            {
+                p_type: 1, // PT_LOAD
+                p_offset: 0,
+                p_vaddr: entry,
+                p_paddr: entry,
+                p_filesz: size + codeSize,
+                p_memsz: size + codeSize,
+                p_flags: 0x1 + 0x4, // x - 0x1, w - 0x2, r - 0x4
+                p_align: 0x1000,
+            },
+            {
+                p_type: 1, // PT_LOAD
+                p_offset: size + codeSize,
+                p_vaddr: size + codeSize + entry,
+                p_paddr: size + codeSize + entry,
+                p_filesz: dataSize,
+                p_memsz: dataSize,
+                p_flags: 0x2 + 0x4, // x - 0x1, w - 0x2, r - 0x4
+                p_align: 0x1000,
+            },
+        ];
         //
         cursor.u8(0x7f);
         cursor.u8('E'.charCodeAt());
@@ -48,15 +80,18 @@ export default class Elf {
         cursor.u16(0); // e_shnum
         cursor.u16(0); // e_shstrndx
         //
-        cursor.move(e_phoff);
-        cursor.u32(1); // p_type (PT_LOAD)
-        cursor.u32(0); // p_offset
-        cursor.u32(entry); // p_vaddr
-        cursor.u32(entry); // p_paddr
-        cursor.u32(size + codeSize); // p_filesz
-        cursor.u32(size + codeSize); // p_memsz
-        cursor.u32(0x1 + 0x4); // p_flags (x - 1, w - 2, r - 4)
-        cursor.u32(0x1000); // p_align
+        for (let i = 0; i < sections.length; i++) {
+            let section = sections[i];
+            cursor.move(e_phoff + i * e_phentsize);
+            cursor.u32(section.p_type);
+            cursor.u32(section.p_offset);
+            cursor.u32(section.p_vaddr);
+            cursor.u32(section.p_paddr);
+            cursor.u32(section.p_filesz);
+            cursor.u32(section.p_memsz);
+            cursor.u32(section.p_flags);
+            cursor.u32(section.p_align);
+        }
         //
         return buffer;
     }

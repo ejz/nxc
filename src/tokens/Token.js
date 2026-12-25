@@ -26,6 +26,13 @@ export default class Token {
         this.end = null;
         this.parent = null;
         this.children = [];
+        this.meta = {
+            terminator: false,
+            keyword: '',
+            wrapper: '',
+            sep: false,
+            ignored: false,
+        };
     }
 
     get position() {
@@ -38,10 +45,31 @@ export default class Token {
         }
     }
 
+    toStringBackend() {
+        return ;
+    }
+
     toString() {
-        return this.children.map((token) => {
+        let content = this.children.map((token) => {
             return token.toString();
         }).join('');
+        return this.wrapString(content);
+    }
+
+    wrapString(content) {
+        // console.log({content});
+        // if (this.withWrapper !== null) {
+        //     let [left, right] = this.withWrapper;
+        //     content = left.toString() + content + right.toString();
+        // }
+        content = this.meta.keyword + content;
+        if (this.meta.sep) {
+            content += ' ';
+        }
+        if (this.meta.terminator) {
+            content += ';';
+        }
+        return content;
     }
 
     reset() {
@@ -116,7 +144,7 @@ export default class Token {
         let collector = [];
         this.walk((token) => {
             let res = filter(token) ?? [];
-            res = typeof res === 'boolean' ? [, res] : res;
+            res = typeof res === 'boolean' ? [undefined, res] : res;
             res = typeof res === 'number' ? [res] : res;
             let [walk = Walk.Continue, filt = false] = res;
             if (filt) {
@@ -133,6 +161,25 @@ export default class Token {
     findOne(filter) {
         let [token = null] = this.find(filter, true);
         return token;
+    }
+
+    findRemove(filter) {
+        let initialFilter = toPredicate(filter);
+        filter = (token) => {
+            let res = initialFilter(token) ?? [];
+            res = typeof res === 'boolean' ? [undefined, res] : res;
+            res = typeof res === 'number' ? [res] : res;
+            let [walk = null, filt = false] = res;
+            if (filt && walk === null) {
+                return [Walk.Ignore, true];
+            }
+            walk ??= undefined;
+            return [walk, filt];
+        };
+        return this.find(filter).map((token) => {
+            token.remove();
+            return token;
+        });
     }
 
     walk(callback) {
@@ -158,6 +205,7 @@ export default class Token {
         let list = this.children;
         list.forEach((child) => {
             child.parent = parent;
+            child.meta.ignored ||= this.meta.ignored;
         });
         let idx = plist.indexOf(this);
         if (idx === -1) {
@@ -179,6 +227,10 @@ export default class Token {
         list.splice(idx, 1);
     }
 
+    isEmpty() {
+        return this.children.length === 0;
+    }
+
     getChild(n = 0) {
         let idx = n < 0 ? this.children.length + n : n;
         let child = this.children[idx];
@@ -192,28 +244,25 @@ export default class Token {
         return names.includes(this.name);
     }
 
-    normalizeAfterClone() {
-    }
-
     clone() {
         let ctor = this.constructor;
         let token = new ctor(this.name, null, this.grammar);
         let children = this.children.map((child) => child.clone());
         token.setChildren(children);
-        token.normalizeAfterClone();
+        token.meta = {...this.meta};
         return token;
     }
 
-    // closest(filter) {
-    //     filter = toPredicate(filter);
-    //     if (filter(this)) {
-    //         return this;
-    //     }
-    //     if (this.parent === null) {
-    //         return null;
-    //     }
-    //     return this.parent.closest(filter);
-    // }
+    closest(filter) {
+        filter = toPredicate(filter);
+        if (filter(this)) {
+            return this;
+        }
+        if (this.parent === null) {
+            return null;
+        }
+        return this.parent.closest(filter);
+    }
 
     replace(token) {
         return this.insertAfter(token, null);
@@ -240,5 +289,26 @@ export default class Token {
 
     insertBefore(token) {
         return this.insertAfter(token, 0);
+    }
+
+    nextSibling() {
+        return this.sibling(1);
+    }
+
+    prevSibling() {
+        return this.sibling(-1);
+    }
+
+    sibling(n) {
+        let parent = this.parent;
+        if (parent === null) {
+            throw new InternalError;
+        }
+        let list = parent.children;
+        let idx = list.indexOf(this);
+        if (idx === -1) {
+            throw new InternalError;
+        }
+        return list[idx + n] ?? null;
     }
 }

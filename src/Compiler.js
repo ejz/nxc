@@ -29,11 +29,11 @@ export default class Compiler {
         return elf.toBuffer();
     }
 
-    lint(buffer, lintOptions = null, modifyProgramOptions = null) {
+    lint(buffer, modifyOptions = null, lintOptions = null) {
         let lexer = this.getLexer(buffer);
         let program = this.grammar.tokenizeProgram(lexer);
-        if (modifyProgramOptions !== null) {
-            program.modifyProgram(modifyProgramOptions);
+        if (modifyOptions !== null) {
+            program.modifyProgram(modifyOptions);
         }
         return program.toString(lintOptions);
     }

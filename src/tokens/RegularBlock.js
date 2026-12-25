@@ -8,9 +8,7 @@ export default class RegularBlock extends Token {
     }
 
     newVariableDeclaration(name) {
-        let isRegularBlock = this.is('RegularBlock');
-        let statement = this.grammar.tokenizeStatement(['let', name].join(' '));
-        statement.findOne('VariableDeclaration').normalizeTerminator();
-        this.children.splice(isRegularBlock ? 1 : 0, 0, statement);
+        let statement = this.grammar.tokenizeStatement('let ' + name);
+        this.children.unshift(statement);
     }
 }

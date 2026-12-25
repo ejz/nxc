@@ -1,10 +1,6 @@
 import Token from './Token.js';
-import InternalError from '../errors/InternalError.js';
 
 export default class GrammarToken extends Token {
-    clone() {
-        throw new InternalError;
-    }
 }
 
 export class GroupToken extends GrammarToken {
@@ -40,5 +36,12 @@ export class OptionalToken extends GrammarToken {
 export class RepeatToken extends GrammarToken {
     constructor(...args) {
         super('Repeat', ...args);
+    }
+}
+
+export class IgnoreToken extends GrammarToken {
+    constructor(...args) {
+        super('Ignore', ...args);
+        this.meta.ignored = true;
     }
 }

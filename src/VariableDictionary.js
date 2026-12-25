@@ -1,15 +1,19 @@
 import InternalError from './errors/InternalError.js';
+import Type from './types/Type.js';
 
 export default class VariableDictionary {
     constructor() {
         this.dictionary = Object.create(null);
     }
 
+    each() {
+    }
+
     init(name) {
         if (this.exists(name)) {
             throw new InternalError;
         }
-        let ref = this.dictionary[name] = {};
+        let ref = this.dictionary[name] = {name, type: Type.Unassigned};
         return ref;
     }
 

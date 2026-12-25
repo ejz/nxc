@@ -18,15 +18,13 @@ import {
     OptionalToken,
     RepeatToken,
     LookupToken,
+    IgnoreToken,
 } from './tokens/GrammarToken.js';
-import {SingleQuotedLiteralBody, DoubleQuotedLiteralBody} from './tokens/QuotedLiteralBody.js';
 import Program from './tokens/Program.js';
 import RegularBlock from './tokens/RegularBlock.js';
 import InlineSep from './tokens/InlineSep.js';
 import AssemblerBlock from './tokens/AssemblerBlock.js';
 import AssemblerStatement from './tokens/AssemblerStatement.js';
-import VariableDeclaration from './tokens/VariableDeclaration.js';
-import ExpressionStatement from './tokens/ExpressionStatement.js';
 import InternalError from './errors/InternalError.js';
 
 const thisDirectory = fileURLToPath(new URL('.', import.meta.url));
@@ -37,10 +35,6 @@ const tokenCtors = {
     InlineSep,
     AssemblerBlock,
     AssemblerStatement,
-    VariableDeclaration,
-    SingleQuotedLiteralBody,
-    DoubleQuotedLiteralBody,
-    ExpressionStatement,
 };
 const operators = {
     '=': {
@@ -183,7 +177,9 @@ export default class Grammar {
                 return innerList.push(elem) - 1;
             });
         }
-        rule = rule.replace(/`.*?`|'.*?'|".*?"|\/.*?\/\w*/g, (name) => {
+        console.log({rule});
+        rule = rule.replace(/\/.*?\/\w*|`.*?`|'.*?'|".*?"/g, (name) => {
+            console.log({name});
             let [char] = name;
             let idx = "`'\"/".indexOf(char);
             let ctor = [KeywordToken, StringToken, StringToken, RegexToken][idx];
@@ -231,6 +227,15 @@ export default class Grammar {
             };
             return innerList.push(elem) - 1;
         });
+        rule = rule.replace(/~(\w+)/g, (m, rule) => {
+            let elem = (...parents) => (lexer) => {
+                let token = new IgnoreToken(lexer, this);
+                let resolver = this.getTokenResolver(rule, innerList, ...parents, token);
+                let child = resolver(lexer);
+                return token.finalize(child, parents);
+            };
+            return innerList.push(elem) - 1;
+        });
         return [rule, innerList];
     }
 
@@ -241,16 +246,21 @@ export default class Grammar {
     }
 
     tokenize(smth, lexerOrCode) {
+        console.log({smth, lexerOrCode});
         let isInternal = !(lexerOrCode instanceof Lexer);
         let lexer = isInternal ? new Lexer(lexerOrCode) : lexerOrCode;
         let token = this.tokenizeBackend(smth, lexer);
+        console.log({smth, lexerOrCode});
+        console.log({token});
         if (token === null || !lexer.isEof()) {
             if (isInternal) {
                 throw new InternalError;
             }
             throw lexer.error();
         }
-        return this.treeShake(token);
+        this.treeShake(token);
+        this.toAst(token);
+        return token;
     }
 
     tokenizeProgram(arg) {
@@ -270,12 +280,74 @@ export default class Grammar {
     }
 
     treeShake(token) {
-        let filter = (token) => token instanceof GrammarToken;
-        let tokens = token.find(filter);
-        tokens.forEach((token) => {
+        let filter = (token) => {
+            return (token instanceof GrammarToken) || token.is('InlineSep');
+        };
+        token.find(filter).forEach((token) => {
             token.unwrap();
         });
-        return token;
+    }
+
+    toAst(token) {
+        token.findRemove((token) => {
+            if (token.meta.ignored) {
+                return true;
+            }
+            if (token.is('Terminator')) {
+                token.parent.meta.terminator = true;
+                return true;
+            }
+            if (token.is('Sep')) {
+                let next = token.nextSibling();
+                let prev = token.prevSibling();
+                if (next !== null && next.is('Sep')) {
+                    return true;
+                }
+                if (prev === null) {
+                    throw new InternalError;
+                }
+                prev.meta.sep = true;
+                console.log(prev.name, prev.meta);
+                return true;
+            }
+            return false;
+        });
+        token.findRemove((token) => {
+            if (!(token instanceof KeywordToken)) {
+                return false;
+            }
+            console.log(token.name, token.meta);
+            if (token.prevSibling() !== null) {
+                throw new InternalError;
+            }
+            console.log('keyword: %j', token.toString(), token.meta.sep);
+            token.parent.meta.keyword = token.toString();
+            return true;
+        });
+        // token.findRemove((token) => {
+        
+        // });
+        // token.findRemove('InlineSep,Sep');
+        // token.walk((token) => {
+        //     if (token.isEmpty()) {
+        //         return;
+        //     }
+        //     let first = token.getChild();
+        //     let last = token.getChild(-1);
+        //     if (
+        //         !(first instanceof StringToken)
+        //         || !(last instanceof StringToken)
+        //     ) {
+        //         return;
+        //     }
+        //     let wrapper = first.toString() + last.toString();
+        //     if (!['{}', '()', '[]', '<>'].includes(wrapper)) {
+        //         return;
+        //     }
+        //     token.withWrapper = [first, last];
+        //     first.remove();
+        //     last.remove();
+        // });
     }
 
     toPostfix(infix) {

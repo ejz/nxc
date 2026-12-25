@@ -7,8 +7,7 @@ export default class AssemblerBlock extends Token {
         let offset = 0;
         let chunks = [];
         let callbacks = [];
-        let statements = this.find('AssemblerStatement');
-        for (let statement of statements) {
+        for (let statement of this.children) {
             let child = statement.getChild();
             if (child.is('AssemblerLabelStatement')) {
                 let label = child.findOne('AssemblerLabelName');

@@ -205,7 +205,7 @@ test('Grammar / 2', (t) => {
     ];
     for (let [tt, input] of cases) {
         let lexer = new Lexer(input);
-        let token = grammar.tokenize(tt, lexer);
+        let token = grammar.tokenizeBackend(tt, lexer);
         t.equals(token.toString(), input);
         t.equals(lexer.isEof(), true);
     }
@@ -223,6 +223,9 @@ test('Grammar / 3', (t) => {
             'Ref -> (`a`)',
             'Gr1 -> * `a`',
             'L1 -> `b`* ?`a` `a`',
+            'Ign -> `a` ~`b`+ `c`',
+            'IgnB -> `b`',
+            'IgnTe -> `a` ~IgnB+ `c`',
         ].join('\n'),
     });
     let cases1 = [
@@ -236,6 +239,7 @@ test('Grammar / 3', (t) => {
         ['Gr1', 'a', ['Gr1', ' Sequence', '  *', '  `a`']],
         ['Gr1', 'bbba', ['Gr1', ' Sequence', '  *', '  `a`']],
         ['L1', 'bbba', ['L1', ' Sequence', '  Repeat', '   `b`', '   `b`', '   `b`', '  Lookup', '  `a`']],
+        ['Ign', 'abc', ['Ign', ' Sequence', '  `a`', '  Ignore', '   Repeat', '    `b`', '  `c`']],
     ];
     let cases2 = [
         ['Single', 'single', ['Single', ' `single`']],
@@ -248,6 +252,8 @@ test('Grammar / 3', (t) => {
         ['Gr1', 'a', ['Gr1', ' *', ' `a`']],
         ['Gr1', 'bbba', ['Gr1', ' *', ' `a`']],
         ['L1', 'bbba', ['L1', ' `b`', ' `b`', ' `b`', ' `a`']],
+        ['Ign', 'abc', ['Ign', ' `a`', ' `b`', ' `c`']],
+        ['IgnTe', 'abc', ['IgnTe', ' `a`', ' IgnB', '  `b`', ' `c`']],
     ];
     for (let [tt, input, tree] of cases1) {
         let lexer = new Lexer(input);
@@ -259,7 +265,7 @@ test('Grammar / 3', (t) => {
         let lexer = new Lexer(input);
         let token = grammar.tokenizeBackend(tt, lexer);
         t.equals(lexer.isEof(), true);
-        token = grammar.treeShake(token);
+        grammar.treeShake(token);
         t.deepEqual(token.toTree(' '), tree);
     }
     t.end();

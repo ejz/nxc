@@ -1,6 +1,6 @@
 # Program
 
-Program -> Sep* (Statement Sep*)*
+Program -> ~Sep* (Statement ~Sep*)*
 
 # Global
 
@@ -12,7 +12,7 @@ Comment -> SinglelineComment | MultilineComment
 SinglelineComment -> '//' ^ * (Newline | Eof)
 MultilineComment -> '/*' ^ * '*/'
 DecNum -> '0' | /^[1-9][0-9]*/
-Comma -> Sep* ',' Sep*
+Comma -> ~Sep* ',' ~Sep*
 Eof -> /^$/
 HexNum -> /^0[xX][0-9a-fA-F]+/
 BinNum -> /^0[bB][0-1]+/
@@ -25,8 +25,8 @@ Identifier -> /^[_a-zA-Z][_a-zA-Z0-9]*/
 Literal -> SingleQuotedLiteral | DoubleQuotedLiteral
 SingleQuotedLiteral -> "'" SingleQuotedLiteralBody "'"
 DoubleQuotedLiteral -> '"' DoubleQuotedLiteralBody '"'
-SingleQuotedLiteralBody -> !
-DoubleQuotedLiteralBody -> !
+SingleQuotedLiteralBody -> /^(([^'\\]+|\\r|\\n|\\t|\\'|\\\\|\\)*)(?=')/
+DoubleQuotedLiteralBody -> /^(([^"\\]+|\\r|\\n|\\t|\\"|\\\\|\\)*)(?=")/
 
 # Statement
 
@@ -37,11 +37,7 @@ Statement ->
     | RegularBlock
     | AssemblerBlock
 EmptyStatement -> ';'
-RegularBlock -> '{'
-    ^
-    Sep*
-    (Statement Sep*)*
-'}'
+RegularBlock -> '{' ^ ~Sep* (Statement ~Sep*)* '}'
 
 # ExpressionStatement
 
@@ -50,8 +46,9 @@ Expression ->
     AssignmentExpression
     | Identifier
     | Literal
-    | '(' Sep* Expression Sep* ')'
-AssignmentExpression -> Identifier Sep* AssignmentOperator Sep* ^ Expression
+    | ParenthesizedExpression
+ParenthesizedExpression -> '(' ~Sep* Expression ~Sep* ')'
+AssignmentExpression -> Identifier ~Sep* AssignmentOperator ~Sep* ^ Expression
 AssignmentOperator -> '='
 
 # Declaration
@@ -62,15 +59,11 @@ VariableDeclaration ->
     VariableDeclarator
     (Comma VariableDeclarator)* Terminator
 VariableDeclarator -> Identifier VariableInit?
-VariableInit -> Sep* '=' Sep* Expression
+VariableInit -> ~Sep* '=' ~Sep* Expression
 
 # AssemblerBlock
 
-AssemblerBlock -> `asm` Sep* '{'
-    ^
-    Sep*
-    (AssemblerStatement Sep*)*
-'}'
+AssemblerBlock -> `asm` ~Sep* '{' ^ ~Sep* (AssemblerStatement ~Sep*)* '}'
 AssemblerStatement ->
     AssemblerEmptyStatement
     | AssemblerLabelStatement
@@ -84,7 +77,9 @@ AssemblerInstruction ->
     AssemblerInstructionOperandSize?
     (InlineSep+ AssemblerArguments)?
     Terminator
-AssemblerInstructionName -> AssemblerInstructionNamePart ('.' AssemblerInstructionNamePart)*
+AssemblerInstructionName ->
+    AssemblerInstructionNamePart
+    ('.' AssemblerInstructionNamePart)*
 AssemblerInstructionNamePart -> /^[a-zA-Z][a-zA-Z0-9]*/
 AssemblerInstructionOperandSize -> '.' DecNum
 AssemblerArguments -> AssemblerArgument (Comma AssemblerArgument)*
@@ -102,22 +97,19 @@ AssemblerAddressSegment -> AssemblerRegister | Num
 AssemblerInteger -> Int
 AssemblerSib -> '['
     ^
-    Sep*
-    AssemblerSibOperand
+    ~Sep* AssemblerSibOperand
     (
-        Sep*
-        AssemblerSibOperation
-        Sep*
+        ~Sep* AssemblerSibOperation ~Sep*
         AssemblerSibOperand
     )*
-    Sep*
+    ~Sep*
 ']'
 AssemblerSibOperation -> '+' | '-' | '*'
 AssemblerSibOperand -> AssemblerRegister | Int
 AssemblerOperation ->
     (AssemblerLabel InlineSep+)?
     AssemblerArgument
-    Sep* AssemblerOperationName Sep*
+    ~Sep* AssemblerOperationName ~Sep*
     ^
     AssemblerArguments
     Terminator
