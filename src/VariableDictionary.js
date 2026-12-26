@@ -9,11 +9,11 @@ export default class VariableDictionary {
     each() {
     }
 
-    init(name) {
-        if (this.exists(name)) {
-            throw new InternalError;
-        }
-        let ref = this.dictionary[name] = {name, type: Type.Unassigned};
+    add(name) {
+        let ref = this.dictionary[name] = {
+            name,
+            type: Type.Unassigned,
+        };
         return ref;
     }
 

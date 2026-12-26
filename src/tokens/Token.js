@@ -52,11 +52,8 @@ export default class Token {
         }).join('');
     }
 
-    toString(justRaw = false) {
+    toString() {
         let rawString = this.toRawString();
-        if (justRaw) {
-            return rawString;
-        }
         let {wrapper, terminator, append, prepend} = this.meta;
         let [left = '', right = ''] = wrapper ?? [];
         return [

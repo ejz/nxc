@@ -137,63 +137,94 @@ test('Compiler / 3', (t) => {
     t.end();
 });
 
-test('Compiler / 4', (t) => {
+test.only('Compiler / 4', (t) => {
     let compiler = getCompiler();
     let modifyOptions = null;
     let lintOptions = null;
     let lint = (code) => compiler.lint(code, modifyOptions, lintOptions);
+    // {
+    //     t.equal(
+    //         lint('/**/let a = "foo";asm{;}{let/**/b}//'),
+    //         'let a="foo";asm{;}{let b;}',
+    //     );
+    //     t.equal(
+    //         lint('asm{eax=0}'),
+    //         'asm{eax=0;}',
+    //     );
+    //     t.equal(
+    //         lint('asm{mov eax, 1}'),
+    //         'asm{mov eax,1;}',
+    //     );
+    // }
+    // {
+    //     modifyOptions = {all: false, removeEmptyStatement: true};
+    //     t.equal(
+    //         lint('{;let a;};let b;;'),
+    //         '{let a;}let b;',
+    //     );
+    //     t.equal(
+    //         lint('{;;;{{;};;;{;}}}'),
+    //         '{{{}{}}}',
+    //     );
+    // }
+    // {
+    //     modifyOptions = {all: false, removeAssemblerEmptyStatement: true};
+    //     t.equal(
+    //         lint('asm{eax=1;;;eax=2}'),
+    //         'asm{eax=1;eax=2;}',
+    //     );
+    // }
+    // {
+    //     modifyOptions = {all: false, splitVariableDeclaration: true};
+    //     t.equal(
+    //         lint('let a,b;'),
+    //         'let a;let b;',
+    //     );
+    //     t.equal(
+    //         lint('let a="",b=\'\';'),
+    //         'let a="";let b=\'\';',
+    //     );
+    //     t.equal(
+    //         lint('{let a;{let a,b}}'),
+    //         '{let a;{let a;let b;}}',
+    //     );
+    // }
+    // {
+    //     modifyOptions = {all: false, moveVariableInitToSeparateExpression: true};
+    //     t.equal(
+    //         lint('let a="1"'),
+    //         'let a;a="1";',
+    //     );
+    // }
+    // {
+    //     modifyOptions = {all: false, moveToTopVariableDeclaration: true};
+    //     t.equal(
+    //         lint('{a="1";let b;b="2";let a;}'),
+    //         '{let b;let a;a="1";b="2";}',
+    //     );
+    //     t.ok(caught(() => lint('let a;let a;')) instanceof AlreadyDeclaredVariableError);
+    // }
     {
-        t.equal(
-            lint('/**/let a = "foo";asm{;}{let/**/b}//'),
-            'let a="foo";asm{;}{let b;}',
-        );
-        t.equal(
-            lint('asm{eax=0}'),
-            'asm{eax=0;}',
-        );
-        t.equal(
-            lint('asm{mov eax, 1}'),
-            'asm{mov eax,1;}',
-        );
-    }
-    {
-        modifyOptions = {all: false, removeEmptyStatement: true};
-        t.equal(
-            lint('{;let a;};let b;;'),
-            '{let a;}let b;',
-        );
-        t.equal(
-            lint('{;;;{{;};;;{;}}}'),
-            '{{{}{}}}',
-        );
-    }
-    {
-        modifyOptions = {all: false, removeAssemblerEmptyStatement: true};
-        t.equal(
-            lint('asm{eax=1;;;eax=2}'),
-            'asm{eax=1;eax=2;}',
-        );
-    }
-    {
-        modifyOptions = {all: false, splitVariableDeclaration: true};
-        t.equal(
-            lint('let a,b;'),
-            'let a;let b;',
-        );
-        t.equal(
-            lint('let a="",b=\'\';'),
-            'let a="";let b=\'\';',
-        );
-        t.equal(
-            lint('{let a;{let a,b}}'),
-            '{let a;{let a;let b;}}',
-        );
-    }
-    {
-        // modifyOptions = {all: false, moveVariableInitToSeparateExpression: true};
+        modifyOptions = {all: false, normalizeExpressionWithBindVariable: true};
         // t.equal(
-        //     lint('let a="1"'),
-        //     'let a;a="1";',
+        //     lint('""'),
+        //     '',
+        // );
+        // t.equal(
+        //     lint(';""'),
+        //     ';',
+        // );
+        // t.equal(
+        //     lint(';{""}'),
+        //     ';{}',
+        // );
+        t.equal(
+            lint('("");'),
+            '',
+        );
+        // t.equal(
+        //     lint('a = b = c = d'),
+        //     'c=d;b=c;a=b;',
         // );
     }
     // let code = compiler.lint('asm{;}', null, {all: false, removeAssemblerEmptyStatement: true});

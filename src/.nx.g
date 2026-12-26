@@ -47,7 +47,7 @@ Expression ->
     | Identifier
     | Literal
     | ParenthesizedExpression
-ParenthesizedExpression -> '(' ~Sep* Expression ~Sep* ')'
+ParenthesizedExpression -> /^\(/ ~Sep* Expression ~Sep* /^\)/
 AssignmentExpression -> Identifier ~Sep* AssignmentOperator ~Sep* ^ Expression
 AssignmentOperator -> '='
 
