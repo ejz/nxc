@@ -27,9 +27,9 @@ export default class AssemblerStatement extends Token {
             throw new InternalError;
         }
         let instructionName = child.findOne('AssemblerInstructionName');
-        instructionName = instructionName.toString();
+        instructionName = instructionName.toString(true);
         let operandSize = child.findOne('AssemblerInstructionOperandSize');
-        operandSize = operandSize === null ? null : operandSize.toString().slice(1);
+        operandSize = operandSize === null ? null : operandSize.toString(true).slice(1);
         if (operandSize === null) {
             let scheme = getScheme(instructionName);
             if (scheme !== undefined) {

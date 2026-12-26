@@ -32,10 +32,10 @@ DoubleQuotedLiteralBody -> /^(([^"\\]+|\\r|\\n|\\t|\\"|\\\\|\\)*)(?=")/
 
 Statement ->
     EmptyStatement
-    | ExpressionStatement
-    | Declaration
+    | VariableDeclaration
     | RegularBlock
     | AssemblerBlock
+    | ExpressionStatement
 EmptyStatement -> ';'
 RegularBlock -> '{' ^ ~Sep* (Statement ~Sep*)* '}'
 
@@ -51,9 +51,8 @@ ParenthesizedExpression -> '(' ~Sep* Expression ~Sep* ')'
 AssignmentExpression -> Identifier ~Sep* AssignmentOperator ~Sep* ^ Expression
 AssignmentOperator -> '='
 
-# Declaration
+# VariableDeclaration
 
-Declaration -> VariableDeclaration
 VariableDeclaration ->
     `let` Sep+
     VariableDeclarator

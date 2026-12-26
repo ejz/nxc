@@ -4,6 +4,8 @@ import InternalError from '../errors/InternalError.js';
 import AlreadyDeclaredVariableError from '../errors/AlreadyDeclaredVariableError.js';
 import {Walk} from './Token.js';
 
+const Container = 'Program,RegularBlock';
+
 export default class Program extends RegularBlock {
     appendFinalExit(arch) {
         let code = `asm{${arch.finalExit}}`;
@@ -15,7 +17,8 @@ export default class Program extends RegularBlock {
         all = true,
         removeEmptyStatement = all,
         removeAssemblerEmptyStatement = all,
-        // splitVariableDeclaration = all,
+        splitVariableDeclaration = all,
+        moveVariableInitToSeparateExpression = all,
     } = {}) {
         if (removeEmptyStatement) {
             this.removeEmptyStatement();
@@ -23,13 +26,13 @@ export default class Program extends RegularBlock {
         if (removeAssemblerEmptyStatement) {
             this.removeAssemblerEmptyStatement();
         }
-        // if (splitVariableDeclaration) {
-        //     this.splitVariableDeclaration();
-        // }
+        if (splitVariableDeclaration) {
+            this.splitVariableDeclaration();
+        }
+        if (moveVariableInitToSeparateExpression) {
+            this.moveVariableInitToSeparateExpression();
+        }
         // this.sublimate();
-        // if (moveVariableInitToSeparateExpression) {
-        //     this.moveVariableInitToSeparateExpression();
-        // }
         // if (moveToBlockTopVariableDeclaration) {
         //     this.moveToBlockTopVariableDeclaration();
         // }
@@ -44,6 +47,59 @@ export default class Program extends RegularBlock {
         // }
     }
 
+    removeEmptyStatement() {
+        this.findRemove('EmptyStatement');
+    }
+
+    removeAssemblerEmptyStatement() {
+        this.findRemove('AssemblerEmptyStatement');
+    }
+
+    // newVariableDeclaration(name) {
+    //     let statement = this.grammar.tokenizeStatement('let ' + name);
+    //     this.children.unshift(statement);
+    // }
+
+    splitVariableDeclaration() {
+        let declarations = this.find('VariableDeclaration');
+        declarations.forEach((declaration) => {
+            this.splitVariableDeclarationBackend(declaration);
+        });
+    }
+
+    splitVariableDeclarationBackend(declaration) {
+        let [container, [idx]] = declaration.closest(Container);
+        let declarators = declaration.find('VariableDeclarator');
+        declarators.forEach((_, n) => {
+            let newDeclaration = declaration.clone();
+            let declarators = newDeclaration.find('VariableDeclarator');
+            declarators.forEach((declarator, i) => {
+                if (i !== n) {
+                    declarator.remove();
+                }
+            });
+            newDeclaration.findRemove('Comma');
+            container.newStatement(newDeclaration, idx + n);
+        });
+        declaration.remove();
+    }
+
+    moveVariableInitToSeparateExpression() {
+        // let declarations = this.find('VariableDeclaration');
+        // declarations.forEach((declaration) => {
+        //     let varInit = declaration.findOne('VariableInit');
+        //     if (varInit === null) {
+        //         return;
+        //     }
+        //     let ident = declaration.findOne('Identifier');
+        //     let exp = this.grammar.tokenizeStatement(
+        //         ident.toString() + varInit.toString()
+        //     );
+        //     // declaration.insertAfter(exp);
+        //     varInit.remove();
+        // });
+    }
+
     sublimate() {
         // this.find(() => {
         //     this.original = this.children.slice();
@@ -56,17 +112,9 @@ export default class Program extends RegularBlock {
         // tokens.forEach((token) => {
         //     token.normalizeTerminator();
         // });
-        // removeEmptyStatement() {
-        //     this.find('EmptyStatement').forEach((token) => {
-        //         token.parent.remove();
-        //     });
-        // }
+        
 
-        // removeAssemblerEmptyStatement() {
-        //     this.find('AssemblerEmptyStatement').forEach((token) => {
-        //         token.parent.remove();
-        //     });
-        // }
+        
 
         // if (normalizeTerminator) {
         //     this.normalizeTerminator();
@@ -88,51 +136,13 @@ export default class Program extends RegularBlock {
                 codeSegment.push(child.toBuffer(arch));
                 continue;
             }
-            console.log(child.name);
+            // console.log(child.name);
             // if (child.is())
             throw new InternalError;
         }
         elf.setCodeSegmentBuffer(Buffer.concat(codeSegment));
         elf.setDataSegmentBuffer(Buffer.concat(dataSegment));
         return elf;
-    }
-
-    splitVariableDeclaration() {
-        let declarations = this.find('VariableDeclaration');
-        declarations.forEach((declaration) => {
-            let ref = declaration;
-            let declarators = declaration.find('VariableDeclarator');
-            declarators.forEach((_, i) => {
-                let newDeclaration = declaration.clone();
-                newDeclaration.onlyDeclarator(i);
-                ref.insertAfter(newDeclaration);
-                ref = newDeclaration;
-            });
-        });
-        declarations.forEach((declaration) => {
-            declaration.remove();
-        });
-    }
-
-    moveVariableInitToSeparateExpression() {
-        let declarations = this.find('VariableDeclaration');
-        declarations.forEach((declaration) => {
-            let varInit = declaration.findOne('VariableInit');
-            if (varInit === null) {
-                return;
-            }
-            let ident = declaration.findOne('Identifier');
-            let exp = this.grammar.tokenize(
-                'ExpressionStatement',
-                [
-                    ident.toString(),
-                    varInit.toString(),
-                    ';',
-                ].join(''),
-            );
-            declaration.insertAfter(exp);
-            varInit.remove();
-        });
     }
 
     moveToBlockTopVariableDeclaration() {
@@ -220,7 +230,7 @@ export default class Program extends RegularBlock {
                     ';',
                 ].join(''),
             );
-            statement.insertBefore(insertToken);
+            // statement.insertBefore(insertToken);
             return term1;
         });
         let newExpression = this.grammar.tokenizeExpression(termDict[finalTerm].toString());

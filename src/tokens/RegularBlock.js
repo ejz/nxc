@@ -7,8 +7,11 @@ export default class RegularBlock extends Token {
         this.variableDictionary = new VariableDictionary;
     }
 
-    newVariableDeclaration(name) {
-        let statement = this.grammar.tokenizeStatement('let ' + name);
-        this.children.unshift(statement);
+    newStatement(token, idx) {
+        let code = token.toString();
+        token = this.grammar.tokenizeStatement(code);
+        token.parent = this;
+        this.children.splice(idx, 0, token);
+        return token;
     }
 }

@@ -20,9 +20,8 @@ export default class ValueToken extends Token {
         return token;
     }
 
-    toString() {
-        let content = this.value;
-        return this.wrapString(content);
+    toRawString() {
+        return this.value;
     }
 }
 

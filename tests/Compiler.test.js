@@ -137,31 +137,67 @@ test('Compiler / 3', (t) => {
     t.end();
 });
 
-test.only('Compiler / 4', (t) => {
+test('Compiler / 4', (t) => {
     let compiler = getCompiler();
-    let modifyOptions;
-    let lintOptions;
+    let modifyOptions = null;
+    let lintOptions = null;
     let lint = (code) => compiler.lint(code, modifyOptions, lintOptions);
     {
-        modifyOptions = null;
-        lintOptions = null;
         t.equal(
-            lint('/**/let a = foo;asm{;}{let/**/b}//'),
+            lint('/**/let a = "foo";asm{;}{let/**/b}//'),
             'let a="foo";asm{;}{let b;}',
         );
+        t.equal(
+            lint('asm{eax=0}'),
+            'asm{eax=0;}',
+        );
+        t.equal(
+            lint('asm{mov eax, 1}'),
+            'asm{mov eax,1;}',
+        );
+    }
+    {
+        modifyOptions = {all: false, removeEmptyStatement: true};
+        t.equal(
+            lint('{;let a;};let b;;'),
+            '{let a;}let b;',
+        );
+        t.equal(
+            lint('{;;;{{;};;;{;}}}'),
+            '{{{}{}}}',
+        );
+    }
+    {
+        modifyOptions = {all: false, removeAssemblerEmptyStatement: true};
+        t.equal(
+            lint('asm{eax=1;;;eax=2}'),
+            'asm{eax=1;eax=2;}',
+        );
+    }
+    {
+        modifyOptions = {all: false, splitVariableDeclaration: true};
+        t.equal(
+            lint('let a,b;'),
+            'let a;let b;',
+        );
+        t.equal(
+            lint('let a="",b=\'\';'),
+            'let a="";let b=\'\';',
+        );
+        t.equal(
+            lint('{let a;{let a,b}}'),
+            '{let a;{let a;let b;}}',
+        );
+    }
+    {
+        // modifyOptions = {all: false, moveVariableInitToSeparateExpression: true};
         // t.equal(
-        //     lint('asm{eax=0}'),
-        //     'asm{eax=0;}',
-        // );
-        // t.equal(
-        //     lint('asm{mov eax, 1}'),
-        //     'asm{eax=0;}',
+        //     lint('let a="1"'),
+        //     'let a;a="1";',
         // );
     }
-    // {
-    //     let code = compiler.lint('asm{;}', null, {all: false, removeAssemblerEmptyStatement: true});
-    //     t.equal(code, 'asm{}');
-    // }
+    // let code = compiler.lint('asm{;}', null, {all: false, removeAssemblerEmptyStatement: true});
+    // t.equal(code, 'asm{}');
     // {
     //     let code = compiler.lint('{asm{;}{/*1*/asm{;;}/*2*/asm{;;;}/*3*/}}/* */;', null, {all: false, unwrapRegularBlock: true});
     //     t.equal(code, 'asm{;}/*1*/asm{;;}/*2*/asm{;;;}/*3*//* */;');

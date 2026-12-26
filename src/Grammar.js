@@ -49,15 +49,14 @@ export default class Grammar {
         defaultTokenContructor = Token,
         tokenConstructors = tokenCtors,
     } = {}) {
-        this.grammarFileContent = grammarFileContent;
         this.defaultTokenContructor = defaultTokenContructor;
         this.tokenConstructors = tokenConstructors;
         this.tokenMetas = {};
-        this.prepareTokenMetas();
+        this.prepareTokenMetas(grammarFileContent);
     }
 
-    prepareTokenMetas() {
-        let content = this.grammarFileContent
+    prepareTokenMetas(content) {
+        content = content
             .split(/\n/g)
             .map((s) => s.trim())
             .filter((s) => s !== '' && !s.startsWith('#'))
@@ -163,6 +162,12 @@ export default class Grammar {
     prepareRule(rule, innerList = null) {
         let changed = innerList === null;
         innerList ??= [];
+        // trick to save original regex
+        let regex = [];
+        rule = rule.replace(/\/\^.*?\/\w*/g, (m) => {
+            let idx = regex.push(m) - 1;
+            return '/^' + idx + '/_';
+        });
         while (changed) {
             changed = false;
             rule = rule.replace(/\( ?([^()]+?) ?\)/g, (m, rule) => {
@@ -177,10 +182,9 @@ export default class Grammar {
                 return innerList.push(elem) - 1;
             });
         }
-        console.log({rule});
-        rule = rule.replace(/\/.*?\/\w*|`.*?`|'.*?'|".*?"/g, (name) => {
-            console.log({name});
+        rule = rule.replace(/\/\^.*?\/_|`.*?`|'.*?'|".*?"/g, (name) => {
             let [char] = name;
+            name = char === '/' ? regex[name.slice(2, -2)] : name;
             let idx = "`'\"/".indexOf(char);
             let ctor = [KeywordToken, StringToken, StringToken, RegexToken][idx];
             let elem = (...parents) => (lexer) => {
@@ -246,12 +250,9 @@ export default class Grammar {
     }
 
     tokenize(smth, lexerOrCode) {
-        console.log({smth, lexerOrCode});
         let isInternal = !(lexerOrCode instanceof Lexer);
         let lexer = isInternal ? new Lexer(lexerOrCode) : lexerOrCode;
         let token = this.tokenizeBackend(smth, lexer);
-        console.log({smth, lexerOrCode});
-        console.log({token});
         if (token === null || !lexer.isEof()) {
             if (isInternal) {
                 throw new InternalError;
@@ -267,17 +268,17 @@ export default class Grammar {
         return this.tokenize('Program', arg);
     }
 
-    tokenizeIdentifier(arg) {
-        return this.tokenize('Identifier', arg);
-    }
-
-    tokenizeExpression(arg) {
-        return this.tokenize('Expression', arg);
-    }
-
     tokenizeStatement(arg) {
         return this.tokenize('Statement', arg);
     }
+
+    // tokenizeIdentifier(arg) {
+    //     return this.tokenize('Identifier', arg);
+    // }
+
+    // tokenizeExpression(arg) {
+    //     return this.tokenize('Expression', arg);
+    // }
 
     treeShake(token) {
         let filter = (token) => {
@@ -306,8 +307,7 @@ export default class Grammar {
                 if (prev === null) {
                     throw new InternalError;
                 }
-                prev.meta.sep = true;
-                console.log(prev.name, prev.meta);
+                prev.meta.append.push(' ');
                 return true;
             }
             return false;
@@ -316,38 +316,29 @@ export default class Grammar {
             if (!(token instanceof KeywordToken)) {
                 return false;
             }
-            console.log(token.name, token.meta);
             if (token.prevSibling() !== null) {
                 throw new InternalError;
             }
-            console.log('keyword: %j', token.toString(), token.meta.sep);
-            token.parent.meta.keyword = token.toString();
+            token.parent.meta.prepend.push(token.toString());
             return true;
         });
-        // token.findRemove((token) => {
-        
-        // });
-        // token.findRemove('InlineSep,Sep');
-        // token.walk((token) => {
-        //     if (token.isEmpty()) {
-        //         return;
-        //     }
-        //     let first = token.getChild();
-        //     let last = token.getChild(-1);
-        //     if (
-        //         !(first instanceof StringToken)
-        //         || !(last instanceof StringToken)
-        //     ) {
-        //         return;
-        //     }
-        //     let wrapper = first.toString() + last.toString();
-        //     if (!['{}', '()', '[]', '<>'].includes(wrapper)) {
-        //         return;
-        //     }
-        //     token.withWrapper = [first, last];
-        //     first.remove();
-        //     last.remove();
-        // });
+        token.walk((token) => {
+            if (token.isEmpty()) {
+                return;
+            }
+            let first = token.getChild(0);
+            let last = token.getChild(-1);
+            if (!(first instanceof StringToken) || !(last instanceof StringToken)) {
+                return;
+            }
+            let wrapper = first.toString() + last.toString();
+            if (!['{}', '()', '[]', '<>'].includes(wrapper)) {
+                return;
+            }
+            token.meta.wrapper = wrapper;
+            first.remove();
+            last.remove();
+        });
     }
 
     toPostfix(infix) {

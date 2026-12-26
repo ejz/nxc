@@ -7,6 +7,7 @@ export const Walk = {
     Stop: -1,
 };
 
+const deepClone = (j) => JSON.parse(JSON.stringify(j));
 const isArray = Array.isArray;
 const toArray = (a) => isArray(a) ? a : [a];
 const toPredicate = (filter) => {
@@ -28,9 +29,9 @@ export default class Token {
         this.children = [];
         this.meta = {
             terminator: false,
-            keyword: '',
-            wrapper: '',
-            sep: false,
+            prepend: [],
+            append: [],
+            wrapper: null,
             ignored: false,
         };
     }
@@ -45,31 +46,31 @@ export default class Token {
         }
     }
 
-    toStringBackend() {
-        return ;
-    }
-
-    toString() {
-        let content = this.children.map((token) => {
+    toRawString() {
+        return this.children.map((token) => {
             return token.toString();
         }).join('');
-        return this.wrapString(content);
     }
 
-    wrapString(content) {
-        // console.log({content});
-        // if (this.withWrapper !== null) {
-        //     let [left, right] = this.withWrapper;
-        //     content = left.toString() + content + right.toString();
-        // }
-        content = this.meta.keyword + content;
-        if (this.meta.sep) {
-            content += ' ';
+    toString(justRaw = false) {
+        let rawString = this.toRawString();
+        if (justRaw) {
+            return rawString;
         }
-        if (this.meta.terminator) {
-            content += ';';
-        }
-        return content;
+        let {wrapper, terminator, append, prepend} = this.meta;
+        let [left = '', right = ''] = wrapper ?? [];
+        return [
+            prepend.join(''),
+            left,
+            rawString,
+            right,
+            append.join(''),
+            terminator ? ';' : '',
+        ].join('');
+    }
+
+    getChildren() {
+        return this.children;
     }
 
     reset() {
@@ -196,35 +197,30 @@ export default class Token {
         return Walk.Continue;
     }
 
-    unwrap() {
+    get index() {
         let parent = this.parent;
         if (parent === null) {
             throw new InternalError;
         }
-        let plist = parent.children;
-        let list = this.children;
-        list.forEach((child) => {
-            child.parent = parent;
-            child.meta.ignored ||= this.meta.ignored;
-        });
-        let idx = plist.indexOf(this);
+        let idx = parent.children.indexOf(this);
         if (idx === -1) {
             throw new InternalError;
         }
-        plist.splice(idx, 1, ...list);
+        return idx;
+    }
+
+    unwrap() {
+        let idx = this.index;
+        this.parent.children.splice(idx, 1, ...this.children.map((child) => {
+            child.parent = this.parent;
+            child.meta.ignored ||= this.meta.ignored;
+            return child;
+        }));
     }
 
     remove() {
-        let parent = this.parent;
-        if (parent === null) {
-            throw new InternalError;
-        }
-        let list = parent.children;
-        let idx = list.indexOf(this);
-        if (idx === -1) {
-            throw new InternalError;
-        }
-        list.splice(idx, 1);
+        let idx = this.index;
+        this.parent.children.splice(idx, 1);
     }
 
     isEmpty() {
@@ -249,47 +245,50 @@ export default class Token {
         let token = new ctor(this.name, null, this.grammar);
         let children = this.children.map((child) => child.clone());
         token.setChildren(children);
-        token.meta = {...this.meta};
+        token.meta = deepClone(this.meta);
         return token;
     }
 
-    closest(filter) {
+    closest(filter, footprint = []) {
         filter = toPredicate(filter);
         if (filter(this)) {
-            return this;
+            return [this, footprint.reverse()];
         }
         if (this.parent === null) {
             return null;
         }
-        return this.parent.closest(filter);
+        footprint.push(this.index);
+        return this.parent.closest(filter, footprint);
     }
 
     replace(token) {
-        return this.insertAfter(token, null);
-    }
-    
-    insertAfter(token, shift = 1) {
-        let parent = this.parent;
-        if (parent === null) {
-            throw new InternalError;
-        }
-        token.parent = parent;
-        let list = parent.children;
-        let idx = list.indexOf(this);
-        if (idx === -1) {
-            throw new InternalError;
-        }
-        if (shift === null) { // replace
-            list.splice(idx, 1, token);
-            this.parent = null;
-        } else {
-            list.splice(idx + shift, 0, token);
-        }
+        let idx = this.index;
+        this.parent.children.splice(idx, 1, token);
+        token.parent = this.parent;
+        this.parent = null;
     }
 
-    insertBefore(token) {
-        return this.insertAfter(token, 0);
-    }
+    // insertAfter(token, shift = 1) {
+    //     let parent = this.parent;
+    //     if (parent === null) {
+    //         throw new InternalError;
+    //     }
+    //     token.parent = parent;
+    //     let list = parent.children;
+    //     let idx = list.indexOf(this);
+    //     if (idx === -1) {
+    //         throw new InternalError;
+    //     }
+    //     if (shift === null) { // replace
+    
+    //     } else {
+    //         list.splice(idx + shift, 0, token);
+    //     }
+    // }
+
+    // insertBefore(token) {
+    //     return this.insertAfter(token, 0);
+    // }
 
     nextSibling() {
         return this.sibling(1);
@@ -300,15 +299,6 @@ export default class Token {
     }
 
     sibling(n) {
-        let parent = this.parent;
-        if (parent === null) {
-            throw new InternalError;
-        }
-        let list = parent.children;
-        let idx = list.indexOf(this);
-        if (idx === -1) {
-            throw new InternalError;
-        }
-        return list[idx + n] ?? null;
+        return this.parent.children[this.index + n] ?? null;
     }
 }
