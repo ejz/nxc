@@ -10,6 +10,7 @@ import Logger from '../src/utils/Logger/Logger.js';
 import writeFile from '../src/utils/fs/writeFile.js';
 import tmp from '../src/utils/fs/tmp.js';
 import AlreadyDeclaredVariableError from '../src/errors/AlreadyDeclaredVariableError.js';
+import InvalidLeftSideExpression from '../src/errors/InvalidLeftSideExpression.js';
 import {sibAware} from '../src/arch/x86.js';
 
 const test = tapePromise.default(tape);
@@ -142,133 +143,110 @@ test.only('Compiler / 4', (t) => {
     let modifyOptions = null;
     let lintOptions = null;
     let lint = (code) => compiler.lint(code, modifyOptions, lintOptions);
-    // {
-    //     t.equal(
-    //         lint('/**/let a = "foo";asm{;}{let/**/b}//'),
-    //         'let a="foo";asm{;}{let b;}',
-    //     );
-    //     t.equal(
-    //         lint('asm{eax=0}'),
-    //         'asm{eax=0;}',
-    //     );
-    //     t.equal(
-    //         lint('asm{mov eax, 1}'),
-    //         'asm{mov eax,1;}',
-    //     );
-    // }
-    // {
-    //     modifyOptions = {all: false, removeEmptyStatement: true};
-    //     t.equal(
-    //         lint('{;let a;};let b;;'),
-    //         '{let a;}let b;',
-    //     );
-    //     t.equal(
-    //         lint('{;;;{{;};;;{;}}}'),
-    //         '{{{}{}}}',
-    //     );
-    // }
-    // {
-    //     modifyOptions = {all: false, removeAssemblerEmptyStatement: true};
-    //     t.equal(
-    //         lint('asm{eax=1;;;eax=2}'),
-    //         'asm{eax=1;eax=2;}',
-    //     );
-    // }
-    // {
-    //     modifyOptions = {all: false, splitVariableDeclaration: true};
-    //     t.equal(
-    //         lint('let a,b;'),
-    //         'let a;let b;',
-    //     );
-    //     t.equal(
-    //         lint('let a="",b=\'\';'),
-    //         'let a="";let b=\'\';',
-    //     );
-    //     t.equal(
-    //         lint('{let a;{let a,b}}'),
-    //         '{let a;{let a;let b;}}',
-    //     );
-    // }
-    // {
-    //     modifyOptions = {all: false, moveVariableInitToSeparateExpression: true};
-    //     t.equal(
-    //         lint('let a="1"'),
-    //         'let a;a="1";',
-    //     );
-    // }
-    // {
-    //     modifyOptions = {all: false, moveToTopVariableDeclaration: true};
-    //     t.equal(
-    //         lint('{a="1";let b;b="2";let a;}'),
-    //         '{let b;let a;a="1";b="2";}',
-    //     );
-    //     t.ok(caught(() => lint('let a;let a;')) instanceof AlreadyDeclaredVariableError);
-    // }
+    {
+        t.equal(
+            lint('/**/let a = "foo";asm{;}{let/**/b}//'),
+            'let a="foo";asm{;}{let b;}',
+        );
+        t.equal(
+            lint('asm{eax=0}'),
+            'asm{eax=0;}',
+        );
+        t.equal(
+            lint('asm{mov eax, 1}'),
+            'asm{mov eax,1;}',
+        );
+    }
+    {
+        modifyOptions = {all: false, removeEmptyStatement: true};
+        t.equal(
+            lint('{;let a;};let b;;'),
+            '{let a;}let b;',
+        );
+        t.equal(
+            lint('{;;;{{;};;;{;}}}'),
+            '{{{}{}}}',
+        );
+    }
+    {
+        modifyOptions = {all: false, removeAssemblerEmptyStatement: true};
+        t.equal(
+            lint('asm{eax=1;;;eax=2}'),
+            'asm{eax=1;eax=2;}',
+        );
+    }
+    {
+        modifyOptions = {all: false, splitVariableDeclaration: true};
+        t.equal(
+            lint('let a,b;'),
+            'let a;let b;',
+        );
+        t.equal(
+            lint('let a="",b=\'\';'),
+            'let a="";let b=\'\';',
+        );
+        t.equal(
+            lint('{let a;{let a,b}}'),
+            '{let a;{let a;let b;}}',
+        );
+    }
+    {
+        modifyOptions = {all: false, moveVariableInitToSeparateExpression: true};
+        t.equal(
+            lint('let a="1"'),
+            'let a;a="1";',
+        );
+    }
+    {
+        modifyOptions = {all: false, moveToTopVariableDeclaration: true};
+        t.equal(
+            lint('{a="1";let b;b="2";let a;}'),
+            '{let b;let a;a="1";b="2";}',
+        );
+        t.ok(caught(() => lint('let a;let a;')) instanceof AlreadyDeclaredVariableError);
+    }
     {
         modifyOptions = {all: false, normalizeExpressionWithBindVariable: true};
-        // t.equal(
-        //     lint('""'),
-        //     '',
-        // );
-        // t.equal(
-        //     lint(';""'),
-        //     ';',
-        // );
-        // t.equal(
-        //     lint(';{""}'),
-        //     ';{}',
-        // );
+        t.equal(
+            lint('""'),
+            '',
+        );
+        t.equal(
+            lint(';""'),
+            ';',
+        );
+        t.equal(
+            lint(';{""}'),
+            ';{}',
+        );
         t.equal(
             lint('("");'),
             '',
         );
-        // t.equal(
-        //     lint('a = b = c = d'),
-        //     'c=d;b=c;a=b;',
-        // );
+        t.equal(
+            lint('let a;(a);((a))'),
+            'let a;',
+        );
+        t.equal(
+            lint('a=b=c'),
+            'b=c;a=b;',
+        );
+        t.equal(
+            lint('a=(b=c)'),
+            'b=c;a=b;',
+        );
+        t.ok(caught(() => lint('(a=b)=c')) instanceof InvalidLeftSideExpression);
+        t.ok(caught(() => lint('"1"=c')) instanceof InvalidLeftSideExpression);
+        t.ok(caught(() => lint('("1")=c')) instanceof InvalidLeftSideExpression);
+        t.equal(
+            lint('(a)=c'),
+            'a=c;',
+        );
+        t.equal(
+            lint('(a)=(c)'),
+            'a=c;',
+        );
     }
-    // let code = compiler.lint('asm{;}', null, {all: false, removeAssemblerEmptyStatement: true});
-    // t.equal(code, 'asm{}');
-    // {
-    //     let code = compiler.lint('{asm{;}{/*1*/asm{;;}/*2*/asm{;;;}/*3*/}}/* */;', null, {all: false, unwrapRegularBlock: true});
-    //     t.equal(code, 'asm{;}/*1*/asm{;;}/*2*/asm{;;;}/*3*//* */;');
-    // }
-    // {
-    //     let code = compiler.lint('let a,b', null, {all: false, splitVariableDeclaration: true});
-    //     t.equal(code, 'let a;let b;');
-    // }
-    // {
-    //     let code = compiler.lint('let a = a, b = b', null, {all: false, splitVariableDeclaration: true});
-    //     t.equal(code, 'let a;a = a;let b;b = b;');
-    // }
-    // {
-    //     let code = compiler.lint('let a = "1", b = "2"', null, {all: false, splitVariableDeclaration: true});
-    //     t.equal(code, 'let a;a = "1";let b;b = "2";');
-    // }
-    // {
-    //     let code = compiler.lint('let a,b=a', null, {all: false, splitVariableDeclaration: true});
-    //     t.equal(code, 'let a;let b;b=a;');
-    // }
-    // {
-    //     let error = caught(() => compiler.lint('let a;let a;', null, {all: false, splitVariableDeclaration: true, normalizeExpression: true}));
-    //     t.ok(error instanceof AlreadyDeclaredVariableError);
-    // }
-    // {
-    //     let code = compiler.lint('let a = b = c = "d"', null, {all: false, splitVariableDeclaration: true, normalizeExpression: true});
-    //     t.equal(code, 'let a;c="d";b=c;a=b;a;');
-    // }
-    // {
-    //     let code = compiler.lint('"a";"b"', null, {all: false, splitVariableDeclaration: true, normalizeExpression: true});
-    //     t.equal(code, 'let _1;let _0;_0="a";_0;_1="b";_1;');
-    // }
-    // {
-    //     let code = compiler.lint('let a = "hello"', null, {all: true});
-    //     t.equal(code, 'let a = "hello";');
-    // }
-    // {
-    //     let code = compiler.lint('"a";"b"', null, {all: false, splitVariableDeclaration: true, normalizeExpression: true});
-    //     t.equal(code, 'let _1;let _0;_0="a";_0;_1="b";_1;');
-    // }
     t.end();
 });
 

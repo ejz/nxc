@@ -38,8 +38,9 @@ const tokenCtors = {
 };
 const operators = {
     '=': {
-        precedence: 1,
+        prec: 1,
         rank: 2,
+        left: false,
     },
 };
 
@@ -281,8 +282,11 @@ export default class Grammar {
     // }
 
     treeShake(token) {
+        token.findRemove((token) => {
+            return token instanceof IgnoreToken;
+        });
         let filter = (token) => {
-            return (token instanceof GrammarToken) || token.is('InlineSep');
+            return (token instanceof GrammarToken) || token.is('InlineSep', 'Term');
         };
         token.find(filter).forEach((token) => {
             token.unwrap();
@@ -291,9 +295,6 @@ export default class Grammar {
 
     toAst(token) {
         token.findRemove((token) => {
-            if (token.meta.ignored) {
-                return true;
-            }
             if (token.is('Terminator')) {
                 token.parent.meta.terminator = true;
                 return true;
@@ -360,16 +361,23 @@ export default class Grammar {
                 output.push(part);
                 continue;
             }
-            let o1 = part;
-            let o2 = stack[stack.length - 1];
-            while (
-                operators[o2] !== undefined
-                && operators[o1].precedence <= operators[o2].precedence
-            ) {
-                output.push(stack.pop());
-                o2 = stack[stack.length - 1];
+            let cur = operators[part];
+            if (cur === undefined) {
+                throw new InternalError;
             }
-            stack.push(o1);
+            while (stack.length !== 0) {
+                let top = stack[stack.length - 1];
+                if (top === '(') {
+                    break;
+                }
+                top = operators[top];
+                if (top.prec > cur.prec || (top.prec === cur.prec && cur.left)) {
+                    output.push(stack.pop());
+                    continue;
+                }
+                break;
+            }
+            stack.push(part);
         }
         while (stack.length !== 0) {
             output.push(stack.pop());

@@ -42,6 +42,5 @@ export class RepeatToken extends GrammarToken {
 export class IgnoreToken extends GrammarToken {
     constructor(...args) {
         super('Ignore', ...args);
-        this.meta.ignored = true;
     }
 }

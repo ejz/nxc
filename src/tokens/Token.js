@@ -32,7 +32,6 @@ export default class Token {
             prepend: [],
             append: [],
             wrapper: null,
-            ignored: false,
         };
     }
 
@@ -210,7 +209,6 @@ export default class Token {
         let idx = this.index;
         this.parent.children.splice(idx, 1, ...this.children.map((child) => {
             child.parent = this.parent;
-            child.meta.ignored ||= this.meta.ignored;
             return child;
         }));
     }

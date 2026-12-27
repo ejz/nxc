@@ -5,6 +5,7 @@ Program -> ~Sep* (Statement ~Sep*)*
 # Global
 
 Sep -> Space | Newline+ | Comment
+# alias
 InlineSep -> Sep
 Space -> /^[ \t]+/
 Newline -> '\r\n' | '\r' | '\n'
@@ -42,13 +43,11 @@ RegularBlock -> '{' ^ ~Sep* (Statement ~Sep*)* '}'
 # ExpressionStatement
 
 ExpressionStatement -> Expression Terminator
-Expression ->
-    AssignmentExpression
-    | Identifier
-    | Literal
-    | ParenthesizedExpression
+# alias
+Term -> Identifier | Literal | ParenthesizedExpression
+Expression -> AssignmentExpression | Term
 ParenthesizedExpression -> /^\(/ ~Sep* Expression ~Sep* /^\)/
-AssignmentExpression -> Identifier ~Sep* AssignmentOperator ~Sep* ^ Expression
+AssignmentExpression -> Term ~Sep* AssignmentOperator ~Sep* ^ Expression
 AssignmentOperator -> '='
 
 # VariableDeclaration

@@ -2,6 +2,7 @@ import RegularBlock from './RegularBlock.js';
 import Elf from '../Elf.js';
 import InternalError from '../errors/InternalError.js';
 import AlreadyDeclaredVariableError from '../errors/AlreadyDeclaredVariableError.js';
+import InvalidLeftSideExpression from '../errors/InvalidLeftSideExpression.js';
 import {Walk} from './Token.js';
 
 const Container = 'Program,RegularBlock';
@@ -106,24 +107,15 @@ export default class Program extends RegularBlock {
     }
 
     normalizeExpressionWithBindVariable() {
-        let expressions = this.find((token) => {
-            if (!token.is('Expression')) {
+        let statements = this.find((token) => {
+            if (!token.is('ExpressionStatement')) {
                 return false;
             }
             return [Walk.Ignore, true];
         });
-        expressions.forEach((expression) => {
-            if (!expression.parent.is('ExpressionStatement')) {
-                throw new InternalError;
-            }
+        statements.forEach((statement) => {
+            let expression = statement.getChild();
             this.normalizeExpressionWithBindVariableBackend(expression);
-            // console.log(expression.index);
-            // console.log(expression.parent.index);
-            // console.log(expression.parent.parent.parent.toTree());
-            // console.log(expression.parent.parent.index);
-            // // parent.parent);
-            // // console.log(expression.parent.parent);
-            // // expression.parent.parent.remove();
         });
     }
 
@@ -131,44 +123,59 @@ export default class Program extends RegularBlock {
         let [container, [idx]] = expression.closest(Container);
         let varDict = container.variableDictionary;
         let termDict = [];
-        let pushDict = (smth) => termDict.push(smth) - 1;
+        let pushDict = (smth) => termDict.push({token: smth, isCalculated: false}) - 1;
         let infix = [];
-        let toInfix = (expression) => {
-            for (let child of expression.getChildren()) {
-                if (child.is('Identifier', 'Literal')) {
-                    infix.push(pushDict(child));
-                    continue;
-                }
-                if (child.is('AssignmentExpression')) {
-                    let [ident, oper, expr] = child.getChildren();
-                    infix.push(pushDict(ident));
-                    infix.push(oper.toString());
-                    infix.push('(');
-                    toInfix(expr);
-                    infix.push(')');
-                    continue;
-                }
-                throw new InternalError;
+        let toInfix = (expression, directChild = false) => {
+            let child = directChild ? expression : expression.getChild();
+            if (child.is('Identifier', 'Literal')) {
+                infix.push(pushDict(child));
+                return;
             }
+            if (child.is('ParenthesizedExpression')) {
+                let [, expr] = child.getChildren();
+                infix.push('(');
+                toInfix(expr);
+                infix.push(')');
+                return;
+            }
+            if (child.is('AssignmentExpression')) {
+                let [ter1, op, exp2] = child.getChildren();
+                toInfix(ter1, true);
+                infix.push(op.toString());
+                toInfix(exp2);
+                return;
+            }
+            console.log(child);
+            throw new InternalError;
         };
         toInfix(expression);
-        if (infix.length === 1) {
-            container.moveStatement(idx);
-            return;
-        }
         let postfix = this.grammar.toPostfix(infix);
-        this.grammar.resolvePostfix(postfix, (operator, terms) => {
+        let t0 = this.grammar.resolvePostfix(postfix, (operator, terms) => {
             if (operator !== '=') {
                 throw new InternalError;
             }
-            let [term1, term2] = terms;
+            let [t1, t2] = terms;
+            let [term1, term2] = [termDict[t1], termDict[t2]];
+            if (!term1.token.is('Identifier') || term1.isCalculated) {
+                throw new InvalidLeftSideExpression;
+            }
             container.newStatement(
-                [termDict[term1].toString(), termDict[term2].toString()].join('='),
+                [term1.token.toString(), term2.token.toString()].join(operator),
                 idx++,
             );
-            return term1;
+            term1.isCalculated = true;
+            return t1;
         });
         container.moveStatement(idx);
+        let term = termDict[t0];
+        if (term.token.is('Literal')) {
+            return;
+        }
+        if (term.token.is('Identifier')) {
+            // container.newStatement(term.token.toString(), idx);
+            return;
+        }
+        throw new InternalError;
     }
 
     toExecutable(arch) {
@@ -192,16 +199,13 @@ export default class Program extends RegularBlock {
         return elf;
     }
 
-    registerAllVariableDeclaration() {
+    // registerAllVariableDeclaration() {
+    // }
 
-    }
-
-    
-
-    unwrapRegularBlock() {
-        this.find('RegularBlock').forEach((token) => {
-            token.children = token.children.slice(1, -1);
-            token.unwrap();
-        });
-    }
+    // unwrapRegularBlock() {
+    //     this.find('RegularBlock').forEach((token) => {
+    //         token.children = token.children.slice(1, -1);
+    //         token.unwrap();
+    //     });
+    // }
 }
