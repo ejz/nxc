@@ -95,53 +95,52 @@ export default class Program extends RegularBlock {
         let declarations = this.find('VariableDeclaration');
         let toBeDeclaredMap = new Map;
         declarations.forEach((declaration) => {
+            let container = declaration.getContainer(false);
             let ident = declaration.findOne('Identifier');
             let name = ident.toString();
-            let container = declaration.getContainer(false);
             if (!toBeDeclaredMap.has(container)) {
                 toBeDeclaredMap.set(container, []);
             }
             let toBeDeclared = toBeDeclaredMap.get(container);
             toBeDeclared.push(name);
         });
-        let statements = this.find((token) => {
-            if (!token.is('ExpressionStatement')) {
-                return false;
-            }
-            return [Walk.Ignore, true];
-        });
-
-            // let varDict = container.getVariableDictionary();
-            // if (varDict.exists(name)) {
-            //     throw new AlreadyDeclaredVariableError(name);
-            // }
-            // varDict.add(name, ident);
-            // let shift = shiftMap.get(container);
-            // container.moveStatement(idx, shift);
-            // shiftMap.set(container, shift + 1);
-        // }
-
-        // moveToTopVariableDeclaration() {
-        //     
-        //     let shiftMap = new Map;
+        let statements = this.find('ExpressionStatement,VariableDeclaration');
         statements.forEach((statement) => {
-            let expression = statement.getChild();
-            this.normalizeExpressionWithBindVariableBackend(expression);
+            if (statement.is('VariableDeclaration')) {
+                let container = statement.getContainer(false);
+                let ident = statement.findOne('Identifier');
+                let name = ident.toString();
+                let varDict = container.getVariableDictionary();
+                if (varDict.exists(name)) {
+                    throw new AlreadyDeclaredVariableError(name);
+                }
+                varDict.add(name, ident);
+                return;
+            }
+            if (statement.is('ExpressionStatement')) {
+                let expression = statement.getChild();
+                this.normalizeExpressionWithBindVariableBackend(expression, toBeDeclaredMap);
+                return;
+            }
+            throw new InternalError;
         });
     }
 
-    normalizeExpressionWithBindVariableBackend(expression) {
+    normalizeExpressionWithBindVariableBackend(expression, toBeDeclaredMap) {
         let [container, [idx]] = expression.getContainer();
+        let toBeDeclared = toBeDeclaredMap.get(container);
+        [toBeDeclared = []] = [toBeDeclared];
+        let varDict = container.getVariableDictionary();
         let varDictChain = container.getVariableDictionaryChain();
-        let register = (ident, doBind = true) => {
-            let name = ident.toString();
-            let varDict = varDictChain.findVariableDictionary(name);
-            if (varDict === null) {
+        let findVariableDictionary = (name) => {
+            let vd = varDictChain.findVariableDictionary(name);
+            if (vd === null) {
                 throw new NotDeclaredVariableError(name);
             }
-            if (doBind) {
-                varDict.bind(name, ident);
+            if (vd !== varDict && toBeDeclared.includes(name)) {
+                throw new NotDeclaredVariableError(name);
             }
+            return vd;
         };
         let termDict = [];
         let pushDict = (smth) => termDict.push({token: smth, isCalculated: false}) - 1;
@@ -170,25 +169,24 @@ export default class Program extends RegularBlock {
         };
         toInfix(expression);
         let postfix = this.grammar.toPostfix(infix);
+        let isAlone = postfix.length === 1;
         let t0 = this.grammar.resolvePostfix(postfix, (operator, terms) => {
             if (operator !== '=') {
                 throw new InternalError;
             }
-            terms.forEach((t0) => {
-                let token = termDict[t0].token;
-                if (token.is('Identifier')) {
-                    register(token);
-                }
-            });
             let [t1, t2] = terms;
             let [term1, term2] = [termDict[t1], termDict[t2]];
             if (!term1.token.is('Identifier') || term1.isCalculated) {
                 throw new InvalidLeftSideExpression;
             }
-            container.newStatement(
-                [term1.token.toString(), term2.token.toString()].join(operator),
-                idx++,
-            );
+            let code = [term1.token.toString(), term2.token.toString()].join(operator);
+            let statement = container.newStatement(code, idx++);
+            [term1.token] = statement.find('Identifier').map((ident) => {
+                let name = ident.toString();
+                let vd = findVariableDictionary(name);
+                vd.bind(name, ident);
+                return ident;
+            });
             term1.isCalculated = true;
             return t1;
         });
@@ -198,7 +196,10 @@ export default class Program extends RegularBlock {
             return;
         }
         if (term.token.is('Identifier')) {
-            register(term.token, false);
+            if (isAlone) {
+                let name = term.token.toString();
+                findVariableDictionary(name);
+            }
             return;
         }
         throw new InternalError;

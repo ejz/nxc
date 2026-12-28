@@ -32,14 +32,9 @@ export default class VariableDictionary {
         delete this.dictionary[oldName];
         this.dictionary[newName] = ref;
         ref.name = newName;
-        console.log(ref.tokens);
         ref.tokens = ref.tokens.map((token) => {
-            console.log({newName});
             let newToken = token.grammar.tokenizeIdentifier(newName);
-            console.log(newToken.toString(), token.toString());
-            console.log(token.parent.toString());
             token.replace(newToken);
-            console.log(newToken.parent.toString());
             return newToken;
         });
     }
