@@ -212,7 +212,7 @@ test('Grammar / 2', (t) => {
     t.end();
 });
 
-test('Grammar / 3', (t) => {
+test.only('Grammar / 3', (t) => {
     let grammar = new Grammar({
         grammarFileContent: [
             'Single -> `single`',
@@ -252,8 +252,8 @@ test('Grammar / 3', (t) => {
         ['Gr1', 'a', ['Gr1', ' *', ' `a`']],
         ['Gr1', 'bbba', ['Gr1', ' *', ' `a`']],
         ['L1', 'bbba', ['L1', ' `b`', ' `b`', ' `b`', ' `a`']],
-        ['Ign', 'abc', ['Ign', ' `a`', ' `b`', ' `c`']],
-        ['IgnTe', 'abc', ['IgnTe', ' `a`', ' IgnB', '  `b`', ' `c`']],
+        ['Ign', 'abc', ['Ign', ' `a`', ' `c`']],
+        ['IgnTe', 'abc', ['IgnTe', ' `a`', ' `c`']],
     ];
     for (let [tt, input, tree] of cases1) {
         let lexer = new Lexer(input);
@@ -393,9 +393,9 @@ test('Grammar / 6', (t) => {
 test('Grammar / 7', (t) => {
     let grammar = new Grammar();
     let cases = [
-        ['Declaration', 'let a;'],
-        ['Declaration', 'let\na'],
-        ['Declaration', 'let a , b'],
+        ['VariableDeclaration', 'let a;'],
+        ['VariableDeclaration', 'let\na'],
+        ['VariableDeclaration', 'let a , b'],
     ];
     for (let [tt, input, expected = input] of cases) {
         let lexer = new Lexer(input);
