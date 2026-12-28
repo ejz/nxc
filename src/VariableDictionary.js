@@ -5,6 +5,10 @@ export default class VariableDictionary {
         this.dictionary = Object.create(null);
     }
 
+    all() {
+        return this.dictionary;
+    }
+
     names() {
         return Object.keys(this.dictionary);
     }
@@ -37,6 +41,13 @@ export default class VariableDictionary {
             token.replace(newToken);
             return newToken;
         });
+    }
+
+    mergeWith(varDict) {
+        let dictionary = varDict.all();
+        for (let name in dictionary) {
+            this.dictionary[name] = dictionary[name];
+        }
     }
 
     generate(prefix = '', isOkay = null, i = 0, inc = 1) {

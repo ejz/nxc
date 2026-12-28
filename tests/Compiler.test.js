@@ -270,28 +270,28 @@ test('Compiler / 4', (t) => {
         };
         t.equal(
             lint('let a;{let a_0;let a;}'),
-            'let a;{let a_0;let a_1;}',
+            'let a;let a_0;let a_1;',
         );
         t.equal(
             lint('let a;{let a;let a_0;}'),
-            'let a;{let a_1;let a_0;}',
+            'let a;let a_1;let a_0;',
         );
         t.equal(
             lint('let a;{let a_0;let a;let a_1;}'),
-            'let a;{let a_0;let a_2;let a_1;}',
+            'let a;let a_0;let a_2;let a_1;',
         );
         t.equal(
             lint('let a;let b;{let b;let c;{let c;let d;}}'),
-            'let a;let b;{let b_0;let c;{let c_0;let d;}}',
+            'let a;let b;let b_0;let c;let c_0;let d;',
         );
         t.equal(
             lint('let a;{let a;a=""}'),
-            'let a;{let a_0;a_0="";}',
+            'let a;let a_0;a_0="";',
         );
         t.ok(caught(() => lint('let a;let a;')) instanceof AlreadyDeclaredVariableError);
         t.equal(
             lint('let a;{a=""}'),
-            'let a;{a="";}',
+            'let a;a="";',
         );
         t.ok(caught(() => lint('let a;{a="";let a}')) instanceof NotDeclaredVariableError);
         t.ok(caught(() => lint('let a;{let b;b=a;let a}')) instanceof NotDeclaredVariableError);

@@ -229,6 +229,8 @@ export default class Program extends RegularBlock {
             });
             blockVarDict.rename(conflictName, newName);
         });
+        containerVarDict.mergeWith(blockVarDict);
+        block.unwrap(1);
     }
 
     toExecutable(arch) {

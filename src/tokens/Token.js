@@ -190,17 +190,27 @@ export default class Token {
         return idx;
     }
 
-    unwrap() {
-        let idx = this.index;
-        this.parent.children.splice(idx, 1, ...this.children.map((child) => {
-            child.parent = this.parent;
+    unwrap(up = 0) {
+        let children = this.children;
+        let ref = this;
+        while (up !== 0) {
+            ref = ref.parent;
+            up--;
+        }
+        let idx = ref.index;
+        let parent = ref.parent;
+        ref.parent = null;
+        parent.children.splice(idx, 1, ...children.map((child) => {
+            child.parent = parent;
             return child;
         }));
     }
 
     remove() {
         let idx = this.index;
-        this.parent.children.splice(idx, 1);
+        let parent = this.parent;
+        this.parent = null;
+        parent.children.splice(idx, 1);
         return this;
     }
 
@@ -244,9 +254,10 @@ export default class Token {
 
     replace(token) {
         let idx = this.index;
-        this.parent.children.splice(idx, 1, token);
-        token.parent = this.parent;
+        let parent = this.parent;
         this.parent = null;
+        parent.children.splice(idx, 1, token);
+        token.parent = parent;
         return token;
     }
 
