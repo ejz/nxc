@@ -273,9 +273,9 @@ export default class Grammar {
         return this.tokenize('Statement', arg);
     }
 
-    // tokenizeIdentifier(arg) {
-    //     return this.tokenize('Identifier', arg);
-    // }
+    tokenizeIdentifier(arg) {
+        return this.tokenize('Identifier', arg);
+    }
 
     // tokenizeExpression(arg) {
     //     return this.tokenize('Expression', arg);
@@ -285,9 +285,16 @@ export default class Grammar {
         token.findRemove((token) => {
             return token instanceof IgnoreToken;
         });
-        let filter = (token) => {
-            return (token instanceof GrammarToken) || token.is('InlineSep', 'Term');
-        };
+        let filter;
+        filter = (token) => token instanceof GrammarToken;
+        token.findNested(filter).forEach((token) => {
+            token.unwrap();
+        });
+        filter = (token) => token.is('Term');
+        token.findNested(filter).forEach((token) => {
+            token.unwrap();
+        });
+        filter = (token) => token.is('InlineSep');
         token.find(filter).forEach((token) => {
             token.unwrap();
         });

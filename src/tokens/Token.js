@@ -17,6 +17,7 @@ const toPredicate = (filter) => {
     }
     return filter;
 };
+const Container = 'Program,RegularBlock';
 
 export default class Token {
     constructor(name, lexer, grammar) {
@@ -136,19 +137,14 @@ export default class Token {
         return lines;
     }
 
-    find(filter, justOne = false) {
+    find(filter, defWalk = Walk.Ignore) {
         filter = toPredicate(filter);
         let collector = [];
         this.walk((token) => {
-            let res = filter(token) ?? [];
-            res = typeof res === 'boolean' ? [undefined, res] : res;
-            res = typeof res === 'number' ? [res] : res;
-            let [walk = Walk.Continue, filt = false] = res;
+            let res = filter(token);
+            let [walk, filt] = filterReturnCast(res, defWalk);
             if (filt) {
                 collector.push(token);
-                if (justOne) {
-                    return Walk.Stop;
-                }
             }
             return walk;
         });
@@ -156,31 +152,20 @@ export default class Token {
     }
 
     findOne(filter) {
-        let [token = null] = this.find(filter, true);
-        return token;
+        return this.find(filter, Walk.Stop).shift() ?? null;
     }
 
     findRemove(filter) {
-        let initialFilter = toPredicate(filter);
-        filter = (token) => {
-            let res = initialFilter(token) ?? [];
-            res = typeof res === 'boolean' ? [undefined, res] : res;
-            res = typeof res === 'number' ? [res] : res;
-            let [walk = null, filt = false] = res;
-            if (filt && walk === null) {
-                return [Walk.Ignore, true];
-            }
-            walk ??= undefined;
-            return [walk, filt];
-        };
-        return this.find(filter).map((token) => {
-            token.remove();
-            return token;
-        });
+        return this.find(filter).map((tok) => tok.remove());
+    }
+
+    findNested(filter) {
+        return this.find(filter, Walk.Continue);
     }
 
     walk(callback) {
         let res = callback(this);
+        [res = Walk.Continue] = [res];
         if ([Walk.Ignore, Walk.Stop].includes(res)) {
             return res;
         }
@@ -216,6 +201,7 @@ export default class Token {
     remove() {
         let idx = this.index;
         this.parent.children.splice(idx, 1);
+        return this;
     }
 
     isEmpty() {
@@ -244,16 +230,16 @@ export default class Token {
         return token;
     }
 
-    closest(filter, footprint = []) {
+    closest(filter, trail = []) {
         filter = toPredicate(filter);
         if (filter(this)) {
-            return [this, footprint.reverse()];
+            return [this, trail.reverse()];
         }
         if (this.parent === null) {
             return null;
         }
-        footprint.push(this.index);
-        return this.parent.closest(filter, footprint);
+        trail.push(this.index);
+        return this.parent.closest(filter, trail);
     }
 
     replace(token) {
@@ -261,29 +247,8 @@ export default class Token {
         this.parent.children.splice(idx, 1, token);
         token.parent = this.parent;
         this.parent = null;
+        return token;
     }
-
-    // insertAfter(token, shift = 1) {
-    //     let parent = this.parent;
-    //     if (parent === null) {
-    //         throw new InternalError;
-    //     }
-    //     token.parent = parent;
-    //     let list = parent.children;
-    //     let idx = list.indexOf(this);
-    //     if (idx === -1) {
-    //         throw new InternalError;
-    //     }
-    //     if (shift === null) { // replace
-    
-    //     } else {
-    //         list.splice(idx + shift, 0, token);
-    //     }
-    // }
-
-    // insertBefore(token) {
-    //     return this.insertAfter(token, 0);
-    // }
 
     nextSibling() {
         return this.sibling(1);
@@ -296,4 +261,15 @@ export default class Token {
     sibling(n) {
         return this.parent.children[this.index + n] ?? null;
     }
+
+    getContainer(withTrail = true) {
+        let [container, trail] = this.closest(Container);
+        return withTrail ? [container, trail] : container;
+    }
+}
+
+function filterReturnCast(res = false, defWalk) {
+    res = typeof res === 'boolean' ? [res ? defWalk : Walk.Continue, res] : res;
+    res = typeof res === 'number' ? [res, false] : res;
+    return res;
 }

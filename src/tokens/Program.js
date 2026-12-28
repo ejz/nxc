@@ -3,9 +3,8 @@ import Elf from '../Elf.js';
 import InternalError from '../errors/InternalError.js';
 import AlreadyDeclaredVariableError from '../errors/AlreadyDeclaredVariableError.js';
 import InvalidLeftSideExpression from '../errors/InvalidLeftSideExpression.js';
+import NotDeclaredVariableError from '../errors/NotDeclaredVariableError.js';
 import {Walk} from './Token.js';
-
-const Container = 'Program,RegularBlock';
 
 export default class Program extends RegularBlock {
     appendFinalExit(arch) {
@@ -20,8 +19,8 @@ export default class Program extends RegularBlock {
         removeAssemblerEmptyStatement = all,
         splitVariableDeclaration = all,
         moveVariableInitToSeparateExpression = all,
-        moveToTopVariableDeclaration = all,
         normalizeExpressionWithBindVariable = all,
+        unwrapRegularBlock = all,
     } = {}) {
         if (removeEmptyStatement) {
             this.removeEmptyStatement();
@@ -35,29 +34,30 @@ export default class Program extends RegularBlock {
         if (moveVariableInitToSeparateExpression) {
             this.moveVariableInitToSeparateExpression();
         }
-        if (moveToTopVariableDeclaration) {
-            this.moveToTopVariableDeclaration();
-        }
         if (normalizeExpressionWithBindVariable) {
             this.normalizeExpressionWithBindVariable();
         }
-        // if (unwrapRegularBlock) {
-        //     this.unwrapRegularBlock();
-        // }
+        if (unwrapRegularBlock) {
+            this.unwrapRegularBlock();
+        }
     }
 
     removeEmptyStatement() {
-        this.findRemove('EmptyStatement');
+        this.find('EmptyStatement').forEach((empty) => {
+            empty.parent.remove();
+        });
     }
 
     removeAssemblerEmptyStatement() {
-        this.findRemove('AssemblerEmptyStatement');
+        this.find('AssemblerEmptyStatement').forEach((empty) => {
+            empty.parent.remove();
+        });
     }
 
     splitVariableDeclaration() {
         let declarations = this.find('VariableDeclaration');
         declarations.forEach((declaration) => {
-            let [container, [idx]] = declaration.closest(Container);
+            let [container, [idx]] = declaration.getContainer();
             let declarators = declaration.find('VariableDeclarator');
             declarators.forEach((_, n) => {
                 let newDeclaration = declaration.clone();
@@ -81,7 +81,7 @@ export default class Program extends RegularBlock {
             if (varInit === null) {
                 return;
             }
-            let [container, [idx]] = declaration.closest(Container);
+            let [container, [idx]] = declaration.getContainer();
             let ident = declaration.findOne('Identifier');
             container.newStatement(
                 ident.toString() + varInit.toString(),
@@ -91,28 +91,39 @@ export default class Program extends RegularBlock {
         });
     }
 
-    moveToTopVariableDeclaration() {
+    normalizeExpressionWithBindVariable() {
         let declarations = this.find('VariableDeclaration');
-        declarations.forEach((declaration, i) => {
+        let toBeDeclaredMap = new Map;
+        declarations.forEach((declaration) => {
             let ident = declaration.findOne('Identifier');
             let name = ident.toString();
-            let [container, [idx]] = declaration.closest(Container);
-            let varDict = container.variableDictionary;
-            if (varDict.exists(name)) {
-                throw new AlreadyDeclaredVariableError(name);
+            let container = declaration.getContainer(false);
+            if (!toBeDeclaredMap.has(container)) {
+                toBeDeclaredMap.set(container, []);
             }
-            varDict.add(name);
-            container.moveStatement(idx, i);
+            let toBeDeclared = toBeDeclaredMap.get(container);
+            toBeDeclared.push(name);
         });
-    }
-
-    normalizeExpressionWithBindVariable() {
         let statements = this.find((token) => {
             if (!token.is('ExpressionStatement')) {
                 return false;
             }
             return [Walk.Ignore, true];
         });
+
+            // let varDict = container.getVariableDictionary();
+            // if (varDict.exists(name)) {
+            //     throw new AlreadyDeclaredVariableError(name);
+            // }
+            // varDict.add(name, ident);
+            // let shift = shiftMap.get(container);
+            // container.moveStatement(idx, shift);
+            // shiftMap.set(container, shift + 1);
+        // }
+
+        // moveToTopVariableDeclaration() {
+        //     
+        //     let shiftMap = new Map;
         statements.forEach((statement) => {
             let expression = statement.getChild();
             this.normalizeExpressionWithBindVariableBackend(expression);
@@ -120,8 +131,18 @@ export default class Program extends RegularBlock {
     }
 
     normalizeExpressionWithBindVariableBackend(expression) {
-        let [container, [idx]] = expression.closest(Container);
-        let varDict = container.variableDictionary;
+        let [container, [idx]] = expression.getContainer();
+        let varDictChain = container.getVariableDictionaryChain();
+        let register = (ident, doBind = true) => {
+            let name = ident.toString();
+            let varDict = varDictChain.findVariableDictionary(name);
+            if (varDict === null) {
+                throw new NotDeclaredVariableError(name);
+            }
+            if (doBind) {
+                varDict.bind(name, ident);
+            }
+        };
         let termDict = [];
         let pushDict = (smth) => termDict.push({token: smth, isCalculated: false}) - 1;
         let infix = [];
@@ -145,7 +166,6 @@ export default class Program extends RegularBlock {
                 toInfix(exp2);
                 return;
             }
-            console.log(child);
             throw new InternalError;
         };
         toInfix(expression);
@@ -154,6 +174,12 @@ export default class Program extends RegularBlock {
             if (operator !== '=') {
                 throw new InternalError;
             }
+            terms.forEach((t0) => {
+                let token = termDict[t0].token;
+                if (token.is('Identifier')) {
+                    register(token);
+                }
+            });
             let [t1, t2] = terms;
             let [term1, term2] = [termDict[t1], termDict[t2]];
             if (!term1.token.is('Identifier') || term1.isCalculated) {
@@ -172,10 +198,36 @@ export default class Program extends RegularBlock {
             return;
         }
         if (term.token.is('Identifier')) {
-            // container.newStatement(term.token.toString(), idx);
+            register(term.token, false);
             return;
         }
         throw new InternalError;
+    }
+
+    unwrapRegularBlock() {
+        this.findNested('RegularBlock').forEach((block) => {
+            this.unwrapRegularBlockBackend(block);
+        });
+    }
+
+    unwrapRegularBlockBackend(block) {
+        let parent = block.parent;
+        if (parent === null) {
+            throw new InternalError;
+        }
+        let [container, [idx]] = parent.getContainer();
+        let containerVarDict = container.getVariableDictionary();
+        let parentNames = containerVarDict.names();
+        let blockVarDict = block.getVariableDictionary();
+        let conflictNames = blockVarDict.names().filter((name) => {
+            return parentNames.includes(name);
+        });
+        conflictNames.forEach((conflictName) => {
+            let newName = containerVarDict.generate(conflictName, (newName) => {
+                return !blockVarDict.names().includes(newName);
+            });
+            blockVarDict.rename(conflictName, newName);
+        });
     }
 
     toExecutable(arch) {
@@ -198,14 +250,4 @@ export default class Program extends RegularBlock {
         elf.setDataSegmentBuffer(Buffer.concat(dataSegment));
         return elf;
     }
-
-    // registerAllVariableDeclaration() {
-    // }
-
-    // unwrapRegularBlock() {
-    //     this.find('RegularBlock').forEach((token) => {
-    //         token.children = token.children.slice(1, -1);
-    //         token.unwrap();
-    //     });
-    // }
 }
