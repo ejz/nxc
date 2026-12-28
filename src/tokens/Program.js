@@ -5,6 +5,10 @@ import AlreadyDeclaredVariableError from '../errors/AlreadyDeclaredVariableError
 import InvalidLeftSideExpression from '../errors/InvalidLeftSideExpression.js';
 import NotDeclaredVariableError from '../errors/NotDeclaredVariableError.js';
 import {Walk} from './Token.js';
+import Type from '../types/Type.js';
+import TypeSystem from '../TypeSystem.js';
+
+const newAsm = (s) => `asm{${s}}`;
 
 export default class Program extends RegularBlock {
     appendFinalExit(arch) {
@@ -70,7 +74,7 @@ export default class Program extends RegularBlock {
                 newDeclaration.findRemove('Comma');
                 container.newStatement(newDeclaration, idx + n);
             });
-            declaration.remove();
+            declaration.parent.remove();
         });
     }
 
@@ -235,22 +239,62 @@ export default class Program extends RegularBlock {
 
     toExecutable(arch) {
         let elf = new Elf(arch);
-        let codeSegment = [];
-        let dataSegment = [];
-        let statements = this.find('Statement');
-        for (let statement of statements) {
+        let executable = {
+            codeSegment: [],
+            dataSegment: [],
+        };
+        this.find('Statement').forEach((statement, i) => {
             if (statement.parent !== this) {
                 throw new InternalError;
             }
-            let child = statement.getChild();
-            if (child.is('AssemblerBlock')) {
-                codeSegment.push(child.toBuffer(arch));
-                continue;
+            if (statement.getChild().is('VariableDeclaration')) {
+                statement = this.handleVariableDeclaration(statement.getChild(), executable);
+            } else if (statement.getChild().is('ExpressionStatement')) {
+                statement = this.handleExpressionStatement(statement.getChild(), executable);
             }
+            if (statement === null) {
+                return;
+            }
+            let child = statement.getChild();
+            if (!child.is('AssemblerBlock')) {
+                throw new InternalError;
+            }
+            executable.codeSegment.push(child.toBuffer(arch));
+        });
+        elf.setCodeSegmentBuffer(Buffer.concat(executable.codeSegment));
+        elf.setDataSegmentBuffer(Buffer.concat(executable.dataSegment));
+        return elf;
+    }
+
+    handleVariableDeclaration(variableDeclaration) {
+        let statement = variableDeclaration.parent;
+        let token = statement.grammar.tokenizeStatement(newAsm('sub esp, 4'));
+        return statement.replace(token);
+    }
+
+    handleExpressionStatement(expressionStatement, executable) {
+        let statement = expressionStatement.parent;
+        let container = statement.getContainer(false);
+        let varDict = container.getVariableDictionary();
+        let op = expressionStatement.findOne('AssignmentOperator');
+        if (op === null || op.toString() !== '=') {
             throw new InternalError;
         }
-        elf.setCodeSegmentBuffer(Buffer.concat(codeSegment));
-        elf.setDataSegmentBuffer(Buffer.concat(dataSegment));
-        return elf;
+        let ident = op.prevSibling();
+        let identName = ident.toString();
+        let identRef = varDict.get(identName);
+        let argum = op.nextSibling().findOne('Identifier,Literal');
+        let inputType;
+        if (argum.is('Identifier')) {
+            let argumName = argum.toString();
+            let argumRef = varDict.get(argumName);
+            inputType = argumRef;
+        } else if (argum.is('Literal')) {
+            inputType = {type: Type.LiteralString, literal: argum};
+        } else {
+            throw new InternalError;
+        }
+        TypeSystem.resolve(inputType, identRef, executable);
+        return null;
     }
 }

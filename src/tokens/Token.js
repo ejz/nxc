@@ -214,10 +214,6 @@ export default class Token {
         return this;
     }
 
-    isEmpty() {
-        return this.children.length === 0;
-    }
-
     getChild(n = 0) {
         let idx = n < 0 ? this.children.length + n : n;
         let child = this.children[idx];

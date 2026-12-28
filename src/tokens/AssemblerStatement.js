@@ -1,5 +1,6 @@
 import Token from './Token.js';
 import InternalError from '../errors/InternalError.js';
+import NotDeclaredVariableError from '../errors/NotDeclaredVariableError.js';
 
 const isArray = Array.isArray;
 const toArray = (a) => isArray(a) ? a : [a];
@@ -7,7 +8,21 @@ const toArray = (a) => isArray(a) ? a : [a];
 export default class AssemblerStatement extends Token {
     toBuffer(arch) {
         let child = this.getChild();
+        let varDictChain = null;
         let assemblerArguments = child.find('AssemblerArgument');
+        assemblerArguments = assemblerArguments.map((assemblerArgument) => {
+            let child = assemblerArgument.getChild();
+            if (!child.is('AssemblerExternalReference')) {
+                return assemblerArgument;
+            }
+            let name = child.toString().slice(1);
+            varDictChain ??= this.getContainer(false).getVariableDictionaryChain();
+            let ref = varDictChain.get(name);
+            if (ref === null) {
+                throw new NotDeclaredVariableError(name);
+            }
+            return this.grammar.tokenizeAssemblerArgument('0x800000a5');
+        });
         let toBufferChild = (ins) => {
             return this.toBufferChild(arch, ins, assemblerArguments);
         };

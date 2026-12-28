@@ -297,7 +297,18 @@ test('Compiler / 4', (t) => {
         t.ok(caught(() => lint('let a;{let b;b=a;let a}')) instanceof NotDeclaredVariableError);
         t.ok(caught(() => lint('{a=""}')) instanceof NotDeclaredVariableError);
         t.ok(caught(() => lint('{;a;}')) instanceof NotDeclaredVariableError);
+        t.ok(caught(() => lint('let a;let b;a=b')) instanceof NotDeclaredVariableError);
     }
+    t.end();
+});
+
+test.only('Compiler / 5', (t) => {
+    let compiler = getCompiler();
+    let elf = compiler.compile('let str="hello\\n";asm{syscall.write stdout,$str,6}');
+    // 
+    t.equal(elf.slice(1, 4).toString(), 'ELF');
+    let stdout = getAsm(elf.slice(0x80), Infinity);
+    getAsm(elf, Infinity);
     t.end();
 });
 
@@ -308,10 +319,10 @@ function getAsm(buffer, lines = 1) {
         .map((s) => s.trim())
         .filter(Boolean)
         .map((line) => {
-            if (!/^\d+:\s+/.test(line)) {
+            if (!/^[0-9a-f]+:\s+/.test(line)) {
                 return null;
             }
-            line = line.replace(/^\d+:\s+/, '');
+            line = line.replace(/^[0-9a-f]+:\s+/, '');
             line = line.replace(/\s+/g, ' ');
             line = line.toLowerCase();
             return line;

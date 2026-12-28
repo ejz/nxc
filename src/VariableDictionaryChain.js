@@ -9,4 +9,12 @@ export default class VariableDictionaryChain {
         });
         return found ?? null;
     }
+
+    get(name) {
+        let varDict = this.findVariableDictionary(name);
+        if (varDict === null){
+            return null;
+        }
+        return varDict.get(name);
+    }
 }

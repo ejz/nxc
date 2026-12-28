@@ -5,6 +5,7 @@ import {fileURLToPath} from 'node:url';
 import Lexer from './Lexer.js';
 import Token from './tokens/Token.js';
 import {
+    default as ValueToken,
     KeywordToken,
     StringToken,
     RegexToken,
@@ -277,9 +278,9 @@ export default class Grammar {
         return this.tokenize('Identifier', arg);
     }
 
-    // tokenizeExpression(arg) {
-    //     return this.tokenize('Expression', arg);
-    // }
+    tokenizeAssemblerArgument(arg) {
+        return this.tokenize('AssemblerArgument', arg);
+    }
 
     treeShake(token) {
         token.findRemove((token) => {
@@ -331,7 +332,10 @@ export default class Grammar {
             return true;
         });
         token.walk((token) => {
-            if (token.isEmpty()) {
+            if (token instanceof ValueToken) {
+                return;
+            }
+            if (token.is('Program')) {
                 return;
             }
             let first = token.getChild(0);

@@ -13,6 +13,11 @@ export default class VariableDictionary {
         return Object.keys(this.dictionary);
     }
 
+    get(name) {
+        let ref = this.dictionary[name];
+        return ref;
+    }
+
     add(name, token) {
         let ref = this.dictionary[name] = {
             name,
