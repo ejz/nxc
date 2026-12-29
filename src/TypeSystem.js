@@ -4,20 +4,17 @@ import InternalError from './errors/InternalError.js';
 
 export default class TypeSystem {
     static resolve(input, output, executable) {
-        console.log({input, output})
         if (input.type === Type.Unassigned) {
             throw new UnassignedVariableError(input.name);
         }
-        if (input.type !== Type.LiteralString) {
+        if (input.type !== Type.StaticString) {
             throw new InternalError;
         }
-        if (![Type.LiteralString, Type.Unassigned].includes(output.type)) {
+        if (![Type.StaticString, Type.Unassigned].includes(output.type)) {
             throw new InternalError;
         }
-        output.type = Type.LiteralString;
-        output.value = eval(input.literal.toString());
-        output.offset = executable.dataSegment.reduce((a, c) => a + c.length, 0);
-        executable.dataSegment.push(Buffer.from(output.value));
+        output.type = Type.StaticString;
+        output.value = eval(input.token.toString());
     }
     // if ( === ) {
     // }

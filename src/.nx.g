@@ -90,7 +90,7 @@ AssemblerArgument ->
     | AssemblerInteger
     | AssemblerSib
 AssemblerReference -> '$' DecNum
-AssemblerExternalReference -> '$' Identifier
+AssemblerExternalReference -> '$' Identifier '.' Identifier
 AssemblerRegister -> /^[a-z][a-z0-9]*/
 AssemblerAddress -> AssemblerAddressSegment? ':' Int
 AssemblerAddressSegment -> AssemblerRegister | Num

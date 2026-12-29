@@ -25,8 +25,8 @@ export default class Compiler {
         let program = this.grammar.tokenizeProgram(lexer);
         program.modifyProgram();
         program.appendFinalExit(x86);
-        let elf = program.toExecutable(x86);
-        return elf.toBuffer();
+        let executable = program.toExecutable(x86);
+        return executable.toBuffer();
     }
 
     lint(buffer, modifyOptions = null, lintOptions = null) {

@@ -15,12 +15,16 @@ export default class AssemblerStatement extends Token {
             if (!child.is('AssemblerExternalReference')) {
                 return assemblerArgument;
             }
-            let name = child.toString().slice(1);
+            let key, name = child.toString().slice(1);
+            [name, key] = name.split('.');
             varDictChain ??= this.getContainer(false).getVariableDictionaryChain();
             let ref = varDictChain.get(name);
             if (ref === null) {
                 throw new NotDeclaredVariableError(name);
             }
+            
+            output.offset = executable.dataSegment.reduce((a, c) => a + c.length, 0);
+            executable.dataSegment.push(Buffer.from(output.value));
             return this.grammar.tokenizeAssemblerArgument('0x800000a5');
         });
         let toBufferChild = (ins) => {

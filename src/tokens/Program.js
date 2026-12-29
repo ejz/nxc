@@ -239,10 +239,6 @@ export default class Program extends RegularBlock {
 
     toExecutable(arch) {
         let elf = new Elf(arch);
-        let executable = {
-            codeSegment: [],
-            dataSegment: [],
-        };
         this.find('Statement').forEach((statement, i) => {
             if (statement.parent !== this) {
                 throw new InternalError;
@@ -259,10 +255,9 @@ export default class Program extends RegularBlock {
             if (!child.is('AssemblerBlock')) {
                 throw new InternalError;
             }
-            executable.codeSegment.push(child.toBuffer(arch));
+            child.toBuffer(arch)
+            executable.codeSegment.push();
         });
-        elf.setCodeSegmentBuffer(Buffer.concat(executable.codeSegment));
-        elf.setDataSegmentBuffer(Buffer.concat(executable.dataSegment));
         return elf;
     }
 
@@ -290,7 +285,7 @@ export default class Program extends RegularBlock {
             let argumRef = varDict.get(argumName);
             inputType = argumRef;
         } else if (argum.is('Literal')) {
-            inputType = {type: Type.LiteralString, literal: argum};
+            inputType = {type: Type.StaticString, token: argum};
         } else {
             throw new InternalError;
         }

@@ -130,6 +130,10 @@ export const isa = {
     'iret': [
         {opcode: 'cf', args: []},
     ],
+    'ret': [
+        {opcode: 'c2', args: ['imm16']},
+        {opcode: 'c3', args: []},
+    ],
     'sub.8': [
         {opcode: '28 /r', args: ['r/m8', 'r8']},
         {opcode: '2a /r', args: ['r8', 'r/m8']},

@@ -2,32 +2,42 @@ import bufferCursor from './utils/buffer/bufferCursor.js';
 
 export const entry = 0x80000000;
 
-export default class Elf {
+export default class Executable {
     constructor(arch) {
         this.arch = arch;
-        this.codeSegmentBuffer = Buffer.from([]);
-        this.dataSegmentBuffer = Buffer.from([]);
+        this.codeBuffer = [];
+        this.codeOffset = 0;
+        this.dataBuffer = [];
+        this.dataOffset = 0;
+        this.entry = entry;
     }
 
-    setCodeSegmentBuffer(buffer) {
-        this.codeSegmentBuffer = buffer;
+    addCodeBuffer(codeBuffer) {
+        let codeOffset = this.codeOffset;
+        this.codeOffset += codeBuffer.length;
+        this.codeBuffer.push(codeBuffer);
+        return codeOffset;
     }
 
-    setDataSegmentBuffer(buffer) {
-        this.dataSegmentBuffer = buffer;
+    addDataBuffer(dataBuffer) {
+        let dataOffset = this.dataOffset;
+        this.dataOffset += dataBuffer.length;
+        this.dataBuffer.push(dataBuffer);
+        return dataOffset;
     }
 
     toBuffer() {
-        return Buffer.concat([
-            this.getHeader(),
-            this.codeSegmentBuffer,
-            this.dataSegmentBuffer,
-        ]);
+        let header = this.getHeader();
+        return Buffer.concat([].concat(
+            header,
+            this.codeBuffer,
+            this.dataBuffer,
+        ));
     }
 
     getHeader() {
-        let codeSize = this.codeSegmentBuffer.length;
-        let dataSize = this.dataSegmentBuffer.length;
+        let codeSize = this.codeOffset;
+        let dataSize = this.dataOffset;
         let e_phentsize = 0x20;
         let e_phoff = 0x40;
         let e_phnum = 2;
