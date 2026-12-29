@@ -1,5 +1,5 @@
 import RegularBlock from './RegularBlock.js';
-import Elf from '../Elf.js';
+import Executable from '../Executable.js';
 import InternalError from '../errors/InternalError.js';
 import AlreadyDeclaredVariableError from '../errors/AlreadyDeclaredVariableError.js';
 import InvalidLeftSideExpression from '../errors/InvalidLeftSideExpression.js';
@@ -21,6 +21,7 @@ export default class Program extends RegularBlock {
         all = true,
         removeEmptyStatement = all,
         removeAssemblerEmptyStatement = all,
+        moveAssemblerLabelToSeparateStatement = all,
         splitVariableDeclaration = all,
         moveVariableInitToSeparateExpression = all,
         normalizeExpressionWithBindVariable = all,
@@ -31,6 +32,9 @@ export default class Program extends RegularBlock {
         }
         if (removeAssemblerEmptyStatement) {
             this.removeAssemblerEmptyStatement();
+        }
+        if (moveAssemblerLabelToSeparateStatement) {
+            this.moveAssemblerLabelToSeparateStatement();
         }
         if (splitVariableDeclaration) {
             this.splitVariableDeclaration();
@@ -55,6 +59,17 @@ export default class Program extends RegularBlock {
     removeAssemblerEmptyStatement() {
         this.find('AssemblerEmptyStatement').forEach((empty) => {
             empty.parent.remove();
+        });
+    }
+
+    moveAssemblerLabelToSeparateStatement() {
+        this.find('AssemblerLabel').forEach((assemblerLabel) => {
+            if (assemblerLabel.parent.is('AssemblerLabelStatement')) {
+                return;
+            }
+            let [block, [idx]] = assemblerLabel.closest('AssemblerBlock');
+            block.newAssemblerStatement(assemblerLabel.toRawString(), idx);
+            assemblerLabel.remove();
         });
     }
 
@@ -238,7 +253,7 @@ export default class Program extends RegularBlock {
     }
 
     toExecutable(arch) {
-        let elf = new Elf(arch);
+        let executable = new Executable(arch);
         this.find('Statement').forEach((statement, i) => {
             if (statement.parent !== this) {
                 throw new InternalError;
@@ -255,10 +270,9 @@ export default class Program extends RegularBlock {
             if (!child.is('AssemblerBlock')) {
                 throw new InternalError;
             }
-            child.toBuffer(arch)
-            executable.codeSegment.push();
+            child.handleExecutable(executable);
         });
-        return elf;
+        return executable;
     }
 
     handleVariableDeclaration(variableDeclaration) {

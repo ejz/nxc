@@ -701,7 +701,7 @@ export const resolver = {
     ].map(regClosure)),
 };
 
-export function toBuffer({opcode, args}, asmArgs) {
+export function getBuffers({opcode, args}, asmArgs) {
     let opcodes = opcode.split(' ');
     let [o, t] = opcodes.at(-1);
     let hasMod = o === '/';
@@ -750,7 +750,7 @@ export default {
     ...arch,
     isa,
     resolver,
-    toBuffer,
+    getBuffers,
 };
 
 export function relClosure(iN) {
@@ -761,19 +761,23 @@ export function relClosure(iN) {
     let composer = (asmArg) => {
         let name = asmArg.toString();
         let buf = Buffer.alloc(iN.size);
-        buf.callback = (labels, length, offset) => {
+        let cb = ({labels, blockOffset, statementOffset, localSize, localOffset}) => {
             let label = labels[name];
             if (label === undefined) {
                 throw new InvalidLabelNameError;
             }
-            offset += length;
-            let value = label - offset;
+            let {blockOffset: lBlockOffset, statementOffset: lStatementOffset} = label;
+            if (blockOffset !== lBlockOffset) {
+                throw new InternalError;
+            }
+            let offset = statementOffset + localOffset + localSize;
+            let value = lStatementOffset - offset;
             if (!iN.is(value)) {
                 throw new InvalidLabelOffsetError;
             }
             buf[iN.method](value);
         };
-        return buf;
+        return [buf, cb];
     };
     return [resolver, composer];
 }

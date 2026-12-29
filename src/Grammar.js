@@ -274,6 +274,10 @@ export default class Grammar {
         return this.tokenize('Statement', arg);
     }
 
+    tokenizeAssemblerStatement(arg) {
+        return this.tokenize('AssemblerStatement', arg);
+    }
+
     tokenizeIdentifier(arg) {
         return this.tokenize('Identifier', arg);
     }

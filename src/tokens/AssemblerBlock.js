@@ -2,12 +2,12 @@ import Token from './Token.js';
 import InvalidLabelNameError from '../errors/InvalidLabelNameError.js';
 
 export default class AssemblerBlock extends Token {
-    toBuffer(arch) {
+    handleExecutable(executable) {
         let labels = Object.create(null);
-        let offset = 0;
-        let chunks = [];
+        let blockOffset = executable.codeOffset;
+        let statementOffset = 0;
         let callbacks = [];
-        for (let statement of this.getChildren()) {
+        this.getChildren().forEach((statement) => {
             let child = statement.getChild();
             if (child.is('AssemblerLabelStatement')) {
                 let label = child.findOne('AssemblerLabelName');
@@ -15,34 +15,25 @@ export default class AssemblerBlock extends Token {
                 if (labels[name] !== undefined) {
                     throw new InvalidLabelNameError;
                 }
-                labels[name] = offset;
-                continue;
-            }   
-            let asmLabel = child.findOne('AssemblerLabel');
-            if (asmLabel !== null && asmLabel.parent.is('AssemblerInstruction', 'AssemblerOperation')) {
-                let label = child.findOne('AssemblerLabelName');
-                let name = label.toString();
-                if (labels[name] !== undefined) {
-                    throw new InvalidLabelNameError;
-                }
-                labels[name] = offset;
+                labels[name] = {blockOffset, statementOffset};
+                return;
             }
-            let buffers = statement.toBuffer(arch);
-            buffers.forEach((chunk) => {
-                let length = chunk.length;
-                if (chunk.callback !== undefined) {
-                    let chunkOffset = offset;
-                    callbacks.push(() => {
-                        chunk.callback(labels, length, chunkOffset);
-                    });
-                }
-                chunks.push(chunk);
-                offset += length;
+            let statementOffsetFix = statementOffset;
+            statement.handleExecutable(executable).forEach((callback) => {
+                callbacks.push(() => callback({labels, blockOffset, statementOffset: statementOffsetFix}));
             });
-        }
+            statementOffset = executable.codeOffset - blockOffset;
+        });
         callbacks.forEach((callback) => {
             callback();
         });
-        return Buffer.concat(chunks);
+    }
+
+    newAssemblerStatement(code, idx) {
+        code = code instanceof Token ? code.toString() : code;
+        let token = this.grammar.tokenizeAssemblerStatement(code);
+        token.parent = this;
+        this.children.splice(idx, 0, token);
+        return token;
     }
 }

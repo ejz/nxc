@@ -6,41 +6,56 @@ const isArray = Array.isArray;
 const toArray = (a) => isArray(a) ? a : [a];
 
 export default class AssemblerStatement extends Token {
-    toBuffer(arch) {
-        let child = this.getChild();
-        let varDictChain = null;
-        let assemblerArguments = child.find('AssemblerArgument');
-        assemblerArguments = assemblerArguments.map((assemblerArgument) => {
-            let child = assemblerArgument.getChild();
-            if (!child.is('AssemblerExternalReference')) {
-                return assemblerArgument;
-            }
-            let key, name = child.toString().slice(1);
-            [name, key] = name.split('.');
-            varDictChain ??= this.getContainer(false).getVariableDictionaryChain();
-            let ref = varDictChain.get(name);
-            if (ref === null) {
-                throw new NotDeclaredVariableError(name);
-            }
-            
-            output.offset = executable.dataSegment.reduce((a, c) => a + c.length, 0);
-            executable.dataSegment.push(Buffer.from(output.value));
-            return this.grammar.tokenizeAssemblerArgument('0x800000a5');
+    handleExecutable(executable) {
+        let localOffset = 0;
+        return this.getBuffers(executable).map((arg) => {
+            let [buf, cb] = toArray(arg);
+            executable.addCodeBuffer(buf);
+            let localSize = buf.length;
+            let localOffsetFix = localOffset;
+            localOffset += localSize;
+            return (opts) => cb?.({
+                ...opts,
+                localSize,
+                localOffset: localOffsetFix,
+            });
         });
-        let toBufferChild = (ins) => {
-            return this.toBufferChild(arch, ins, assemblerArguments);
-        };
-        let getScheme = (ins) => {
-            return this.getScheme(arch, ins, assemblerArguments);
-        };
+    }
+
+    getBuffers(executable) {
+        let child = this.getChild();
+        let asmArgs = child.find('AssemblerArgument');
+        asmArgs = asmArgs.map((asmArg) => {
+            let child = asmArg.getChild();
+            if (!child.is('AssemblerExternalReference')) {
+                return asmArg;
+            }
+            throw new InternalError;
+            // let buffers = ;
+            // let varDictChain = null;
+            // 
+            // 
+            // // let key, name = child.toString().slice(1);
+            // [name, key] = name.split('.');
+            // varDictChain ??= this.getContainer(false).getVariableDictionaryChain();
+            // let ref = varDictChain.get(name);
+            // if (ref === null) {
+            //     throw new NotDeclaredVariableError(name);
+            // }
+            // output.offset = executable.dataSegment.reduce((a, c) => a + c.length, 0);
+            // executable.dataSegment.push(Buffer.from(output.value));
+            // return this.grammar.tokenizeAssemblerArgument('0x800000a5');
+        });
+        let getScheme = (ins) => this.getScheme(executable, ins, asmArgs);
+        let getAlias = (ins) => this.getAlias(executable, ins, asmArgs);
         if (child.is('AssemblerOperation')) {
             let operationName = child.findOne('AssemblerOperationName');
             operationName = operationName.toString();
             let scheme = getScheme(operationName);
-            if (scheme === undefined) {
+            if (scheme === undefined || scheme.alias === undefined) {
                 throw new InternalError;
             }
-            return toBufferChild(scheme.alias);
+            return getAlias(scheme.alias);
         }
         if (!child.is('AssemblerInstruction')) {
             throw new InternalError;
@@ -53,12 +68,12 @@ export default class AssemblerStatement extends Token {
             let scheme = getScheme(instructionName);
             if (scheme !== undefined) {
                 if (scheme.alias !== undefined) {
-                    return toBufferChild(scheme.alias);
+                    return getAlias(scheme.alias);
                 }
-                return arch.toBuffer(scheme, assemblerArguments);
+                return executable.arch.getBuffers(scheme, asmArgs);
             }
         }
-        let operandSizes = arch.opsizes;
+        let operandSizes = executable.arch.opsizes;
         operandSizes = toArray(operandSize ?? operandSizes);
         let possible = operandSizes.map((operandSize) => [instructionName, operandSize].join('.'));
         let schemes = possible.map((instruction) => {
@@ -69,11 +84,11 @@ export default class AssemblerStatement extends Token {
             throw new InternalError;
         }
         let [scheme] = schemes;
-        return arch.toBuffer(scheme, assemblerArguments);
+        return executable.arch.getBuffers(scheme, asmArgs);
     }
 
-    getScheme(arch, searchKey, asmArgs) {
-        let schemes = arch.isa[searchKey];
+    getScheme(executable, searchKey, asmArgs) {
+        let schemes = executable.arch.isa[searchKey];
         return toArray(schemes ?? []).find((scheme) => {
             let schemeArgs = scheme.args;
             let len = asmArgs.length;
@@ -84,7 +99,7 @@ export default class AssemblerStatement extends Token {
                 return false;
             }
             return schemeArgs.every((schemeArg, i) => {
-                let resolver = arch.resolver[schemeArg];
+                let resolver = executable.arch.resolver[schemeArg];
                 if (resolver === undefined) {
                     return false;
                 }
@@ -94,20 +109,20 @@ export default class AssemblerStatement extends Token {
         });
     }
 
-    toBufferChild(arch, ins, myArguments) {
-        ins = typeof ins === 'function' ? ins(myArguments) : ins;
+    getAlias(executable, ins, myArgs) {
+        ins = typeof ins === 'function' ? ins(myArgs) : ins;
         return [].concat(...toArray(ins).map((ins) => {
-            let asmStatement = this.grammar.tokenize(this.name, ins);
+            let asmStatement = this.grammar.tokenizeAssemblerStatement(ins);
             asmStatement.find('AssemblerReference').forEach((ref) => {
                 let i = ref.toString().slice(1);
-                let arg = myArguments[i];
+                let arg = myArgs[i];
                 if (arg === undefined) {
                     throw new InternalError;
                 }
                 arg = arg.clone();
                 ref.parent.replace(arg);
             });
-            return asmStatement.toBuffer(arch);
+            return asmStatement.getBuffers(executable);
         }));
     }
 }

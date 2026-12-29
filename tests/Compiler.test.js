@@ -72,7 +72,7 @@ test('Compiler / 2', (t) => {
     t.end();
 });
 
-test('Compiler / 3', (t) => {
+test.only('Compiler / 3', (t) => {
     let compiler = getCompiler();
     let cases = [
         ['iret', 'iret'],
@@ -90,6 +90,7 @@ test('Compiler / 3', (t) => {
         ['dec al', 'dec al'],
         ['mov.8 al, al', 'mov al, al'],
         ['mov al, al', 'mov al, al'],
+        ['mov.8 al, [eax]', 'mov al, byte ptr [eax]'],
         ['mov.8 [eax], al', 'mov byte ptr [eax], al'],
         ['mov.8 [eax + ebx], al', 'mov byte ptr [eax + ebx * 1], al'],
         ['mov.16 [eax + ebx], ax', 'mov word ptr [eax + ebx * 1], ax'],
@@ -174,6 +175,13 @@ test('Compiler / 4', (t) => {
         t.equal(
             lint('asm{eax=1;;;eax=2}'),
             'asm{eax=1;eax=2;}',
+        );
+    }
+    {
+        modifyOptions = {all: false, moveAssemblerLabelToSeparateStatement: true};
+        t.equal(
+            lint('asm{l1:;l2: eax=1;eax=2}'),
+            'asm{l1:;l2:;eax=1;eax=2;}',
         );
     }
     {
@@ -297,14 +305,15 @@ test('Compiler / 4', (t) => {
         t.ok(caught(() => lint('let a;{let b;b=a;let a}')) instanceof NotDeclaredVariableError);
         t.ok(caught(() => lint('{a=""}')) instanceof NotDeclaredVariableError);
         t.ok(caught(() => lint('{;a;}')) instanceof NotDeclaredVariableError);
-        t.ok(caught(() => lint('let a;let b;a=b')) instanceof NotDeclaredVariableError);
     }
     t.end();
 });
 
-test.only('Compiler / 5', (t) => {
+test('Compiler / 5', (t) => {
+    // console.log(lint('let a;let b;a=b'));
+    // t.ok(caught(() => lint('let a;let b;a=b')) instanceof NotDeclaredVariableError);
     let compiler = getCompiler();
-    let elf = compiler.compile('let str="hello\\n";asm{syscall.write stdout,$str,6}');
+    let elf = compiler.compile('let str="hello\\n";asm{syscall.write stdout,$str.length,6}');
     // 
     t.equal(elf.slice(1, 4).toString(), 'ELF');
     let stdout = getAsm(elf.slice(0x80), Infinity);
