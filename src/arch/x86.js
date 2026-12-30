@@ -763,23 +763,19 @@ export function relClosure(iN) {
     };
     let composer = (name) => {
         let buffer = Buffer.alloc(iN.size);
-        let onFinishBlock = ({labels, blockOffset, statementOffset, localSize, localOffset}) => {
+        let onFinish = ({labels, localOffset, bufferLength}) => {
             let label = labels[name];
             if (label === undefined) {
                 throw new InvalidLabelNameError;
             }
-            let {blockOffset: lBlockOffset, statementOffset: lStatementOffset} = label;
-            if (blockOffset !== lBlockOffset) {
-                throw new InternalError;
-            }
-            let offset = statementOffset + localOffset + localSize;
-            let value = lStatementOffset - offset;
+            let labelOffset = label;
+            let value = labelOffset - localOffset - bufferLength;
             if (!iN.is(value)) {
                 throw new InvalidLabelOffsetError;
             }
             buffer[iN.method](value);
         };
-        return {buffer, onFinishBlock};
+        return {buffer, onFinish};
     };
     return [resolver, composer];
 }

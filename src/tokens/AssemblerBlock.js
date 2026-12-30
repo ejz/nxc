@@ -2,12 +2,10 @@ import Token from './Token.js';
 import InvalidLabelNameError from '../errors/InvalidLabelNameError.js';
 
 export default class AssemblerBlock extends Token {
-    handleExecutable(executable) {
+    getBuffers(executable) {
         let labels = Object.create(null);
-        let blockOffset = executable.codeOffset;
-        let statementOffset = 0;
-        let callbacks = [];
-        this.getChildren().forEach((statement) => {
+        let localOffset = 0;
+        return this.getChildren().map((statement) => {
             let child = statement.getChild();
             if (child.is('AssemblerLabelStatement')) {
                 let label = child.findOne('AssemblerLabelName');
@@ -15,18 +13,21 @@ export default class AssemblerBlock extends Token {
                 if (labels[name] !== undefined) {
                     throw new InvalidLabelNameError;
                 }
-                labels[name] = {blockOffset, statementOffset};
-                return;
+                labels[name] = localOffset;
+                return [];
             }
-            let statementOffsetFix = statementOffset;
-            statement.handleExecutable(executable).forEach((onFinishBlock) => {
-                callbacks.push(() => onFinishBlock({executable, labels, blockOffset, statementOffset: statementOffsetFix}));
+            return statement.getBuffers(executable).map((ref) => {
+                let onFinish = ref.onFinish;
+                let localOffsetFix = localOffset;
+                ref.onFinish = (opts) => onFinish?.({
+                    ...opts,
+                    localOffset: localOffsetFix,
+                    labels,
+                });
+                localOffset += ref.buffer.length;
+                return ref;
             });
-            statementOffset = executable.codeOffset - blockOffset;
-        });
-        callbacks.forEach((callback) => {
-            callback();
-        });
+        }).flat();
     }
 
     newAssemblerStatement(code, idx) {

@@ -6,21 +6,6 @@ const isArray = Array.isArray;
 const toArray = (a) => isArray(a) ? a : [a];
 
 export default class AssemblerStatement extends Token {
-    handleExecutable(executable) {
-        let localOffset = 0;
-        return this.getBuffers(executable).map(({buffer, onFinishBlock}) => {
-            executable.addCodeBuffer(buffer);
-            let localSize = buffer.length;
-            let localOffsetFix = localOffset;
-            localOffset += localSize;
-            return (opts) => onFinishBlock?.({
-                ...opts,
-                localSize,
-                localOffset: localOffsetFix,
-            });
-        });
-    }
-
     getBuffers(executable) {
         let child = this.getChild();
         let asmArgs = child.find('AssemblerArgument');
@@ -144,13 +129,16 @@ export default class AssemblerStatement extends Token {
             return this.grammar.tokenizeAssemblerArgument(varRef.value.length.toString());
         }
         if (['ref', 'reference'].includes(key)) {
+            let dataOffset = executable.dataOffset;
+            executable.addDataBuffer(Buffer.from(varRef.value));
+            let asmArg = this.grammar.tokenizeAssemblerArgument(dataOffset.toString());
+            asmArg.onFinishExecutable = ({executable}) => {
+                //
+            };
+            return asmArg;
             // varRef.value.length.toString()
             // let code = this.grammar.tokenizeAssemblerArgument();
-            let asmArg = this.grammar.tokenizeAssemblerArgument('0');
-            asmArg.onFinalizeExecutable = 
-            asmArg.registerCallback();
-            // executable.addDataBuffer(Buffer.from(varRef.value));
-            return asmArg;
+            // asmArg.registerCallback();
         }
         throw new ResolveExternalReferenceError;
     }

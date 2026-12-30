@@ -254,7 +254,8 @@ export default class Program extends RegularBlock {
 
     toExecutable(arch) {
         let executable = new Executable(arch);
-        this.find('Statement').forEach((statement, i) => {
+        let globalOffset = 0;
+        this.find('Statement').map((statement) => {
             if (statement.parent !== this) {
                 throw new InternalError;
             }
@@ -264,13 +265,24 @@ export default class Program extends RegularBlock {
                 statement = this.handleExpressionStatement(statement.getChild(), executable);
             }
             if (statement === null) {
-                return;
+                return [];
             }
             let child = statement.getChild();
             if (!child.is('AssemblerBlock')) {
                 throw new InternalError;
             }
-            child.handleExecutable(executable);
+            return child.getBuffers(executable).map(({buffer, onFinish}) => {
+                executable.addCodeBuffer(buffer);
+                let globalOffsetFix = globalOffset;
+                globalOffset += buffer.length;
+                return (opts) => onFinish({
+                    ...opts,
+                    bufferLength: buffer.length,
+                    globalOffset: globalOffsetFix,
+                });
+            });
+        }).flat().forEach((onFinish) => {
+            onFinish();
         });
         return executable;
     }
