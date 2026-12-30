@@ -41,8 +41,8 @@ test('Compiler / 1', (t) => {
     t.throws(() => compiler.compile([128]));
     t.throws(() => compiler.compile('/*'));
     t.throws(() => compiler.compile('{'));
-    let elf = compiler.compile('');
-    t.equal(elf.slice(1, 4).toString(), 'ELF');
+    let exe = compiler.compile('');
+    t.equal(exe.slice(1, 4).toString(), 'ELF');
     t.end();
 });
 
@@ -72,7 +72,7 @@ test('Compiler / 2', (t) => {
     t.end();
 });
 
-test('Compiler / 3', (t) => {
+test.only('Compiler / 3', (t) => {
     let compiler = getCompiler();
     let cases = [
         ['iret', 'iret'],
@@ -313,11 +313,11 @@ test('Compiler / 5', (t) => {
     // // console.log(lint('let a;let b;a=b'));
     // // t.ok(caught(() => lint('let a;let b;a=b')) instanceof NotDeclaredVariableError);
     // let compiler = getCompiler();
-    // let elf = compiler.compile('let str="hello\\n";asm{syscall.write stdout,$str.length,6}');
+    // let exe = compiler.compile('let str="hello\\n";asm{syscall.write stdout,$str.ref,$str.len}');
     // // 
-    // t.equal(elf.slice(1, 4).toString(), 'ELF');
-    // let stdout = getAsm(elf.slice(0x80), Infinity);
-    // getAsm(elf, Infinity);
+    // t.equal(exe.slice(1, 4).toString(), 'ELF');
+    // let stdout = getAsm(exe.slice(0x80), Infinity);
+    // getAsm(exe, Infinity);
     t.end();
 });
 

@@ -8,13 +8,12 @@ const toArray = (a) => isArray(a) ? a : [a];
 export default class AssemblerStatement extends Token {
     handleExecutable(executable) {
         let localOffset = 0;
-        return this.getBuffers(executable).map((arg) => {
-            let [buf, cb] = toArray(arg);
-            executable.addCodeBuffer(buf);
-            let localSize = buf.length;
+        return this.getBuffers(executable).map(({buffer, onFinishBlock}) => {
+            executable.addCodeBuffer(buffer);
+            let localSize = buffer.length;
             let localOffsetFix = localOffset;
             localOffset += localSize;
-            return (opts) => cb?.({
+            return (opts) => onFinishBlock?.({
                 ...opts,
                 localSize,
                 localOffset: localOffsetFix,
@@ -34,14 +33,15 @@ export default class AssemblerStatement extends Token {
             let key, name = child.toString().slice(1);
             [name, key = null] = name.split('.');
             varDictChain ??= this.getContainer(false).getVariableDictionaryChain();
-            let ref = varDictChain.get(name);
-            if (ref === null) {
+            let varRef = varDictChain.get(name);
+            if (varRef === null) {
                 throw new NotDeclaredVariableError(name);
             }
-            return this.grammar.tokenizeAssemblerArgument('0x800000a5');
+            return this.resolveAssemblerExternalReference(executable, varRef, key);
         });
         let getAlias = (...args) => this.getAlias(executable, ...args);
         let searchScheme = (scheme) => this.searchScheme(executable, asmArgs, scheme);
+        let getBuffers = (scheme, args) => executable.arch.getBuffers(scheme, args, asmArgs);
         if (child.is('AssemblerOperation')) {
             let operationName = child.findOne('AssemblerOperationName');
             operationName = operationName.toString();
@@ -66,7 +66,7 @@ export default class AssemblerStatement extends Token {
                 if (scheme.alias !== undefined) {
                     return getAlias(scheme.alias, args);
                 }
-                return executable.arch.getBuffers(scheme, args);
+                return getBuffers(scheme, args);
             }
         }
         let operandSizes = executable.arch.opsizes;
@@ -80,7 +80,7 @@ export default class AssemblerStatement extends Token {
             throw new InternalError;
         }
         let [[scheme, args]] = found;
-        return executable.arch.getBuffers(scheme, args);
+        return getBuffers(scheme, args);
     }
 
     searchScheme(executable, asmArgs, searchKey) {
@@ -134,5 +134,24 @@ export default class AssemblerStatement extends Token {
             });
             return asmStatement.getBuffers(executable);
         }));
+    }
+
+    resolveAssemblerExternalReference(executable, varRef, key) {
+        if (varRef.type !== Type.StaticString) {
+            throw new ResolveExternalReferenceError;
+        }
+        if (['len', 'length'].includes(key)) {
+            return this.grammar.tokenizeAssemblerArgument(varRef.value.length.toString());
+        }
+        if (['ref', 'reference'].includes(key)) {
+            // varRef.value.length.toString()
+            // let code = this.grammar.tokenizeAssemblerArgument();
+            let asmArg = this.grammar.tokenizeAssemblerArgument('0');
+            asmArg.onFinalizeExecutable = 
+            asmArg.registerCallback();
+            // executable.addDataBuffer(Buffer.from(varRef.value));
+            return asmArg;
+        }
+        throw new ResolveExternalReferenceError;
     }
 }

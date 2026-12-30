@@ -16,15 +16,4 @@ export default class TypeSystem {
         output.type = Type.StaticString;
         output.value = eval(input.token.toString());
     }
-    // if ( === ) {
-    // }
-    // let resolve = TypeSystem.resolve(argumRef, identRef);
-    // console.log({ident,argum});
-    // let [term1, op, term2] = statement.getChild().getChild().getChildren();
-    // if (op.toString() !== '=') {
-    //     throw new InternalError;
-    // }
-    // console.log(term1, term2);
-    // let token = statement.grammar.tokenizeStatement(newAsm('nop'));
-    // statement = statement.replace(token);
 }

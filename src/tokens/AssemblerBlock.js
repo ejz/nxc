@@ -19,8 +19,8 @@ export default class AssemblerBlock extends Token {
                 return;
             }
             let statementOffsetFix = statementOffset;
-            statement.handleExecutable(executable).forEach((callback) => {
-                callbacks.push(() => callback({labels, blockOffset, statementOffset: statementOffsetFix}));
+            statement.handleExecutable(executable).forEach((onFinishBlock) => {
+                callbacks.push(() => onFinishBlock({executable, labels, blockOffset, statementOffset: statementOffsetFix}));
             });
             statementOffset = executable.codeOffset - blockOffset;
         });

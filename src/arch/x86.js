@@ -701,7 +701,7 @@ export const resolver = {
     'any': [(asmArg) => asmArg],
 };
 
-export function getBuffers({opcode, args}, resolved) {
+export function getBuffers({opcode, args}, resolved, asmArgs) {
     let opcodes = opcode.split(' ');
     let [o, t] = opcodes[opcodes.length - 1];
     let hasMod = o === '/';
@@ -727,20 +727,21 @@ export function getBuffers({opcode, args}, resolved) {
             opBuf.setReg(+t);
         }
     }
-    let collect = [opBuf];
+    let collect = [{buffer: opBuf}];
     args.forEach((arg, i) => {
+        let asmArg = asmArgs[i];
         let [, composer = null] = resolver[arg];
         if (composer === null) {
             return;
         }
-        let res = composer(resolved[i], opBuf);
+        let res = composer(resolved[i], asmArg, opBuf);
         if (res !== null) {
             collect.push(res);
         }
     });
     if (hasMod && !opBuf.useSib()) {
         opBuf = opBuf.slice(0, -1);
-        collect.splice(0, 1, opBuf);
+        collect.splice(0, 1, {buffer: opBuf});
     }
     return collect;
 }
@@ -756,14 +757,13 @@ export function relClosure(iN) {
     let resolver = (asmArg) => {
         asmArg = asmArg.getChild();
         if (asmArg.is('AssemblerRegister', 'AssemblerLabelName')) {
-            return asmArg;
+            return asmArg.toString();
         }
         return null;
     };
-    let composer = (asmArg) => {
-        let name = asmArg.toString();
-        let buf = Buffer.alloc(iN.size);
-        let cb = ({labels, blockOffset, statementOffset, localSize, localOffset}) => {
+    let composer = (name) => {
+        let buffer = Buffer.alloc(iN.size);
+        let onFinishBlock = ({labels, blockOffset, statementOffset, localSize, localOffset}) => {
             let label = labels[name];
             if (label === undefined) {
                 throw new InvalidLabelNameError;
@@ -777,9 +777,9 @@ export function relClosure(iN) {
             if (!iN.is(value)) {
                 throw new InvalidLabelOffsetError;
             }
-            buf[iN.method](value);
+            buffer[iN.method](value);
         };
-        return [buf, cb];
+        return {buffer, onFinishBlock};
     };
     return [resolver, composer];
 }
@@ -802,9 +802,9 @@ export function moffsClosure(posSeg) {
         return int;
     };
     let composer = (int) => {
-        let buf = Buffer.allocUnsafe(types.u32.size);
-        buf[types.u32.method](int);
-        return buf;
+        let buffer = Buffer.allocUnsafe(types.u32.size);
+        buffer[types.u32.method](int);
+        return {buffer};
     };
     return [resolver, composer];
 }
@@ -825,9 +825,9 @@ export function immClosure(uN = null, iN = null) {
         return null;
     };
     let composer = ({imm, int}) => {
-        let buf = Buffer.allocUnsafe(imm.size);
-        buf[imm.method](int);
-        return buf;
+        let buffer = Buffer.allocUnsafe(imm.size);
+        buffer[imm.method](int);
+        return {buffer};
     };
     return [resolver, composer];
 }
@@ -865,7 +865,7 @@ export function rmClosure(reg, acceptSib = false) {
             if (!reg.includes(register)) {
                 return null;
             }
-            return [asmArg, null];
+            return register;
         }
         if (!asmArg.is('AssemblerSib') || !acceptSib) {
             return null;
@@ -874,12 +874,11 @@ export function rmClosure(reg, acceptSib = false) {
         if (sib === null) {
             throw new SibValidationError;
         }
-        return [asmArg, sib];
+        return sib;
     };
-    let composer = ([asmArg, sib], opBuf) => {
-        let isRegister = asmArg.is('AssemblerRegister');
-        if (isRegister) {
-            let register = asmArg.toString();
+    let composer = (registerOrSib, _, opBuf) => {
+        if (typeof registerOrSib === 'string') {
+            let register = registerOrSib;
             if (acceptSib) {
                 opBuf.setMod('reg');
                 opBuf.setRm(register);
@@ -888,6 +887,7 @@ export function rmClosure(reg, acceptSib = false) {
             }
             return null;
         }
+        let sib = registerOrSib;
         // special cases:
         // 1) disp32 = ebp + disp0
         // 2) ebp + disp0 = ebp + disp8
@@ -918,7 +918,8 @@ export function rmClosure(reg, acceptSib = false) {
             opBuf.setBase(base ?? 'ebp');
         }
         opBuf.setMod(base === null ? 'disp0' : dispMode);
-        return disp2buffer(disp, base === null ? 'disp32' : dispMode);
+        let buffer = disp2buffer(disp, base === null ? 'disp32' : dispMode);
+        return buffer !== null ? {buffer} : null;
     };
     return [resolver, composer];
 }
