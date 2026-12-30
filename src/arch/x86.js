@@ -634,7 +634,7 @@ export const isa = {
     '++': {alias: 'inc $0', args: ['any']},
     'nop': [
         {alias: 'xchg eax, eax', args: 0},
-        {alias: ([{int}]) => new Array(int).fill('nop'), args: ['u16']},
+        {alias: ([int]) => new Array(int).fill('nop'), args: ['u16']},
     ],
     'syscall': getSyscallAlias(1, 'int 0x80', 'eax'),
     'syscall.exit': [
@@ -688,7 +688,6 @@ export const resolver = {
     'rel16': relClosure(types.i16),
     'rel32': relClosure(types.i32),
     'u16': immClosure(types.u16),
-    'any': [() => true],
     'moffs8': moffsClosure([null, register.data]),
     'moffs16': moffsClosure([null, register.data]),
     'moffs32': moffsClosure([null, register.data]),
@@ -699,11 +698,12 @@ export const resolver = {
         'stdout',
         'stderr',
     ].map(regClosure)),
+    'any': [(asmArg) => asmArg],
 };
 
-export function getBuffers({opcode, args}, asmArgs) {
+export function getBuffers({opcode, args}, resolved) {
     let opcodes = opcode.split(' ');
-    let [o, t] = opcodes.at(-1);
+    let [o, t] = opcodes[opcodes.length - 1];
     let hasMod = o === '/';
     if (hasMod) {
         opcodes.push('');
@@ -724,8 +724,7 @@ export function getBuffers({opcode, args}, asmArgs) {
         });
         opBuf.useSib(false);
         if (t !== 'r') {
-            t = parseInt(t);
-            opBuf.setReg(t);
+            opBuf.setReg(+t);
         }
     }
     let collect = [opBuf];
@@ -734,7 +733,7 @@ export function getBuffers({opcode, args}, asmArgs) {
         if (composer === null) {
             return;
         }
-        let res = composer(asmArgs[i], opBuf);
+        let res = composer(resolved[i], opBuf);
         if (res !== null) {
             collect.push(res);
         }
@@ -756,7 +755,10 @@ export default {
 export function relClosure(iN) {
     let resolver = (asmArg) => {
         asmArg = asmArg.getChild();
-        return asmArg.is('AssemblerRegister', 'AssemblerLabelName');
+        if (asmArg.is('AssemblerRegister', 'AssemblerLabelName')) {
+            return asmArg;
+        }
+        return null;
     };
     let composer = (asmArg) => {
         let name = asmArg.toString();
@@ -784,24 +786,22 @@ export function relClosure(iN) {
 
 export function moffsClosure(posSeg) {
     let resolver = (asmArg) => {
-        let root = asmArg;
         asmArg = asmArg.getChild();
         if (!asmArg.is('AssemblerAddress')) {
-            return false;
+            return null;
         }
         let [seg, off] = asmArg.toString().split(':');
         seg = seg === '' ? null : seg;
         if (!posSeg.includes(seg)) {
-            return false;
+            return null;
         }
         let int = parseInt(off);
         if (!types.u32.is(int)) {
-            return false;
+            return null;
         }
-        root.int = int;
-        return true;
+        return int;
     };
-    let composer = ({int}) => {
+    let composer = (int) => {
         let buf = Buffer.allocUnsafe(types.u32.size);
         buf[types.u32.method](int);
         return buf;
@@ -811,23 +811,18 @@ export function moffsClosure(posSeg) {
 
 export function immClosure(uN = null, iN = null) {
     let resolver = (asmArg) => {
-        let root = asmArg;
         asmArg = asmArg.getChild();
         if (!asmArg.is('AssemblerInteger')) {
-            return false;
+            return null;
         }
         let int = parseInt(asmArg.toString());
         if (uN !== null && uN.is(int)) {
-            root.int = int;
-            root.imm = uN;
-            return true;
+            return {int, imm: uN};
         }
         if (iN !== null && iN.is(int)) {
-            root.int = int;
-            root.imm = iN;
-            return true;
+            return {int, imm: iN};
         }
-        return false;
+        return null;
     };
     let composer = ({imm, int}) => {
         let buf = Buffer.allocUnsafe(imm.size);
@@ -841,10 +836,10 @@ export function rawClosure(int) {
     let resolver = (asmArg) => {
         asmArg = asmArg.getChild();
         if (!asmArg.is('AssemblerInteger')) {
-            return false;
+            return null;
         }
         let val = parseInt(asmArg.toString());
-        return val === int;
+        return val === int ? {} : null;
     };
     return [resolver];
 }
@@ -853,10 +848,10 @@ export function regClosure(reg) {
     let resolver = (asmArg) => {
         asmArg = asmArg.getChild();
         if (!asmArg.is('AssemblerRegister')) {
-            return false;
+            return null;
         }
         let register = asmArg.toString();
-        return register === reg;
+        return register === reg ? {} : null;
     };
     return [reg, [resolver]];
 }
@@ -867,19 +862,21 @@ export function rmClosure(reg, acceptSib = false) {
         let isRegister = asmArg.is('AssemblerRegister');
         if (isRegister) {
             let register = asmArg.toString();
-            return reg.includes(register);
+            if (!reg.includes(register)) {
+                return null;
+            }
+            return [asmArg, null];
         }
         if (!asmArg.is('AssemblerSib') || !acceptSib) {
-            return false;
+            return null;
         }
-        sibAware(asmArg);
-        if (asmArg.sib === null) {
+        let sib = extractSib(asmArg);
+        if (sib === null) {
             throw new SibValidationError;
         }
-        return true;
+        return [asmArg, sib];
     };
-    let composer = (asmArg, opBuf) => {
-        asmArg = asmArg.getChild();
+    let composer = ([asmArg, sib], opBuf) => {
         let isRegister = asmArg.is('AssemblerRegister');
         if (isRegister) {
             let register = asmArg.toString();
@@ -898,7 +895,7 @@ export function rmClosure(reg, acceptSib = false) {
         // 4) swap [ebp + esp] -> [esp + ebp]
         // 5) [eax * 1] -> [eax]
         let [def] = arch.scales;
-        let {scale = null, base = null, index = null, disp = null} = asmArg.sib;
+        let {scale = null, base = null, index = null, disp = null} = sib;
         if (scale === null && index === 'esp' && base !== 'esp') {
             [index, base] = [base, index];
         }
@@ -926,11 +923,7 @@ export function rmClosure(reg, acceptSib = false) {
     return [resolver, composer];
 }
 
-export function sibAware(asmArg) {
-    if (asmArg.sib !== undefined) {
-        return;
-    }
-    asmArg.sib = null;
+export function extractSib(asmArg) {
     let sib = {};
     let operations = asmArg.find('AssemblerSibOperation');
     operations = operations.map((operation) => operation.toString());
@@ -946,16 +939,16 @@ export function sibAware(asmArg) {
         operand = operand.toString();
         if (isRegister) {
             if (!register.r32.includes(operand)) {
-                return;
+                return null;
             }
             if (![null, '+'].includes(operation)) {
-                return;
+                return null;
             }
             let isScale = nextOperation === '*' && nextOperand.is('Int');
             if (isScale) {
                 let scale = nextOperand.toString();
                 if (!arch.scales.includes(scale)) {
-                    return;
+                    return null;
                 }
                 sib.scale = scale;
                 sib.index = operand;
@@ -967,15 +960,15 @@ export function sibAware(asmArg) {
             } else if (sib.index === undefined) {
                 sib.index = operand;
             } else {
-                return;
+                return null;
             }
             continue;
         }
         if (operation === '*') {
-            return;
+            return null;
         }
         if (sib.disp !== undefined) {
-            return;
+            return null;
         }
         if (operation === '-') {
             operand = '-' + operand;
@@ -983,7 +976,7 @@ export function sibAware(asmArg) {
         }
         sib.disp = operand;
     }
-    asmArg.sib = sib;
+    return sib;
 }
 
 const reverseKeyValue = ([key, value]) => [value, key];

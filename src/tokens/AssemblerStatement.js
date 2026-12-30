@@ -25,37 +25,32 @@ export default class AssemblerStatement extends Token {
     getBuffers(executable) {
         let child = this.getChild();
         let asmArgs = child.find('AssemblerArgument');
+        let varDictChain = null;
         asmArgs = asmArgs.map((asmArg) => {
             let child = asmArg.getChild();
             if (!child.is('AssemblerExternalReference')) {
                 return asmArg;
             }
-            throw new InternalError;
-            // let buffers = ;
-            // let varDictChain = null;
-            // 
-            // 
-            // // let key, name = child.toString().slice(1);
-            // [name, key] = name.split('.');
-            // varDictChain ??= this.getContainer(false).getVariableDictionaryChain();
-            // let ref = varDictChain.get(name);
-            // if (ref === null) {
-            //     throw new NotDeclaredVariableError(name);
-            // }
-            // output.offset = executable.dataSegment.reduce((a, c) => a + c.length, 0);
-            // executable.dataSegment.push(Buffer.from(output.value));
-            // return this.grammar.tokenizeAssemblerArgument('0x800000a5');
+            let key, name = child.toString().slice(1);
+            [name, key = null] = name.split('.');
+            varDictChain ??= this.getContainer(false).getVariableDictionaryChain();
+            let ref = varDictChain.get(name);
+            if (ref === null) {
+                throw new NotDeclaredVariableError(name);
+            }
+            return this.grammar.tokenizeAssemblerArgument('0x800000a5');
         });
-        let getScheme = (ins) => this.getScheme(executable, ins, asmArgs);
-        let getAlias = (ins) => this.getAlias(executable, ins, asmArgs);
+        let getAlias = (...args) => this.getAlias(executable, ...args);
+        let searchScheme = (scheme) => this.searchScheme(executable, asmArgs, scheme);
         if (child.is('AssemblerOperation')) {
             let operationName = child.findOne('AssemblerOperationName');
             operationName = operationName.toString();
-            let scheme = getScheme(operationName);
-            if (scheme === undefined || scheme.alias === undefined) {
+            let result = searchScheme(operationName);
+            let [scheme = null, args] = result ?? [];
+            if (scheme === null || scheme.alias === undefined) {
                 throw new InternalError;
             }
-            return getAlias(scheme.alias);
+            return getAlias(scheme.alias, args);
         }
         if (!child.is('AssemblerInstruction')) {
             throw new InternalError;
@@ -65,48 +60,63 @@ export default class AssemblerStatement extends Token {
         let operandSize = child.findOne('AssemblerInstructionOperandSize');
         operandSize = operandSize === null ? null : operandSize.toRawString().slice(1);
         if (operandSize === null) {
-            let scheme = getScheme(instructionName);
-            if (scheme !== undefined) {
+            let result = searchScheme(instructionName);
+            let [scheme = null, args] = result ?? [];
+            if (scheme !== null) {
                 if (scheme.alias !== undefined) {
-                    return getAlias(scheme.alias);
+                    return getAlias(scheme.alias, args);
                 }
-                return executable.arch.getBuffers(scheme, asmArgs);
+                return executable.arch.getBuffers(scheme, args);
             }
         }
         let operandSizes = executable.arch.opsizes;
         operandSizes = toArray(operandSize ?? operandSizes);
         let possible = operandSizes.map((operandSize) => [instructionName, operandSize].join('.'));
-        let schemes = possible.map((instruction) => {
-            return getScheme(instruction);
+        let found = possible.map((instruction) => {
+            return searchScheme(instruction);
         });
-        schemes = schemes.filter((scheme) => scheme !== undefined);
-        if (schemes.length !== 1) {
+        found = found.filter((scheme) => scheme !== null);
+        if (found.length !== 1) {
             throw new InternalError;
         }
-        let [scheme] = schemes;
-        return executable.arch.getBuffers(scheme, asmArgs);
+        let [[scheme, args]] = found;
+        return executable.arch.getBuffers(scheme, args);
     }
 
-    getScheme(executable, searchKey, asmArgs) {
+    searchScheme(executable, asmArgs, searchKey) {
+        let len = asmArgs.length;
         let schemes = executable.arch.isa[searchKey];
-        return toArray(schemes ?? []).find((scheme) => {
-            let schemeArgs = scheme.args;
-            let len = asmArgs.length;
-            if (!isArray(schemeArgs)) {
-                return schemeArgs === len;
+        let everyClosure = (resolveResults) => (schemeArg, i) => {
+            let resolver = executable.arch.resolver[schemeArg];
+            if (resolver === undefined) {
+                throw new InternalError;
             }
-            if (schemeArgs.length !== len) {
+            [resolver] = resolver;
+            let resolveResult = resolver(asmArgs[i]);
+            if (resolveResult === null) {
                 return false;
             }
-            return schemeArgs.every((schemeArg, i) => {
-                let resolver = executable.arch.resolver[schemeArg];
-                if (resolver === undefined) {
-                    return false;
+            resolveResults.push(resolveResult);
+            return true;
+        };
+        for (let scheme of toArray(schemes ?? [])) {
+            let schemeArgs = scheme.args;
+            if (!isArray(schemeArgs)) {
+                if (schemeArgs === len) {
+                    return [scheme, asmArgs];
                 }
-                [resolver] = resolver;
-                return resolver(asmArgs[i]);
-            });
-        });
+                continue;
+            }
+            if (schemeArgs.length !== len) {
+                continue;
+            }
+            let resolveResults = [];
+            if (!schemeArgs.every(everyClosure(resolveResults))) {
+                continue;
+            }
+            return [scheme, resolveResults];
+        }
+        return null;
     }
 
     getAlias(executable, ins, myArgs) {
