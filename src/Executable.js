@@ -1,6 +1,9 @@
 import bufferCursor from './utils/buffer/bufferCursor.js';
 
 export const entry = 0x80000000;
+export const e_phentsize = 0x20;
+export const e_phoff = 0x40;
+export const e_phnum = 2;
 
 export default class Executable {
     constructor(arch) {
@@ -10,6 +13,9 @@ export default class Executable {
         this.dataBuffer = [];
         this.dataOffset = 0;
         this.entry = entry;
+        this.e_phentsize = e_phentsize;
+        this.e_phoff = e_phoff;
+        this.e_phnum = e_phnum;
     }
 
     addCodeBuffer(codeBuffer) {
@@ -35,21 +41,23 @@ export default class Executable {
         ));
     }
 
+    get headerSize() {
+        let size = this.e_phoff + this.e_phnum * this.e_phentsize;
+        return size;
+    }
+
     getHeader() {
         let codeSize = this.codeOffset;
         let dataSize = this.dataOffset;
-        let e_phentsize = 0x20;
-        let e_phoff = 0x40;
-        let e_phnum = 2;
-        let size = e_phoff + e_phnum * e_phentsize;
+        let size = this.headerSize;
         let buffer = Buffer.alloc(size, 0);
         let cursor = bufferCursor(buffer);
         let sections = [
             {
                 p_type: 1, // PT_LOAD
                 p_offset: 0,
-                p_vaddr: entry,
-                p_paddr: entry,
+                p_vaddr: this.entry,
+                p_paddr: this.entry,
                 p_filesz: size + codeSize,
                 p_memsz: size + codeSize,
                 p_flags: 0x1 + 0x4, // x - 0x1, w - 0x2, r - 0x4
@@ -58,8 +66,8 @@ export default class Executable {
             {
                 p_type: 1, // PT_LOAD
                 p_offset: size + codeSize,
-                p_vaddr: size + codeSize + entry,
-                p_paddr: size + codeSize + entry,
+                p_vaddr: size + codeSize + this.entry,
+                p_paddr: size + codeSize + this.entry,
                 p_filesz: dataSize,
                 p_memsz: dataSize,
                 p_flags: 0x2 + 0x4, // x - 0x1, w - 0x2, r - 0x4
@@ -79,20 +87,20 @@ export default class Executable {
         cursor.u16(0x2); // e_type (ET_EXEC)
         cursor.u16(0x3); // e_machine (x86)
         cursor.u32(1); // e_version
-        cursor.u32(entry + size); // e_entry
-        cursor.u32(e_phoff); // e_phoff
+        cursor.u32(this.entry + size); // e_entry
+        cursor.u32(this.e_phoff); // e_phoff
         cursor.u32(0); // e_shoff
         cursor.u32(0); // e_flags
         cursor.u16(52); // e_ehsize (52 = 32-bit)
-        cursor.u16(e_phentsize); // e_phentsize
-        cursor.u16(e_phnum); // e_phnum
+        cursor.u16(this.e_phentsize); // e_phentsize
+        cursor.u16(this.e_phnum); // e_phnum
         cursor.u16(40); // e_shentsize (40 = 32-bit)
         cursor.u16(0); // e_shnum
         cursor.u16(0); // e_shstrndx
         //
         for (let i = 0; i < sections.length; i++) {
             let section = sections[i];
-            cursor.move(e_phoff + i * e_phentsize);
+            cursor.move(this.e_phoff + i * this.e_phentsize);
             cursor.u32(section.p_type);
             cursor.u32(section.p_offset);
             cursor.u32(section.p_vaddr);
