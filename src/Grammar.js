@@ -26,6 +26,7 @@ import RegularBlock from './tokens/RegularBlock.js';
 import InlineSep from './tokens/InlineSep.js';
 import AssemblerBlock from './tokens/AssemblerBlock.js';
 import AssemblerStatement from './tokens/AssemblerStatement.js';
+import AssemblerArgument from './tokens/AssemblerArgument.js';
 import InternalError from './errors/InternalError.js';
 
 const thisDirectory = fileURLToPath(new URL('.', import.meta.url));
@@ -36,6 +37,7 @@ const tokenCtors = {
     InlineSep,
     AssemblerBlock,
     AssemblerStatement,
+    AssemblerArgument,
 };
 const operators = {
     '=': {

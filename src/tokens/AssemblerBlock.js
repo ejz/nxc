@@ -2,9 +2,8 @@ import Token from './Token.js';
 import InvalidLabelNameError from '../errors/InvalidLabelNameError.js';
 
 export default class AssemblerBlock extends Token {
-    getBuffers(executable) {
+    getBuffers(executable, offset) {
         let labels = Object.create(null);
-        let localOffset = 0;
         return this.getChildren().map((statement) => {
             let child = statement.getChild();
             if (child.is('AssemblerLabelStatement')) {
@@ -13,18 +12,13 @@ export default class AssemblerBlock extends Token {
                 if (labels[name] !== undefined) {
                     throw new InvalidLabelNameError;
                 }
-                labels[name] = localOffset;
+                labels[name] = offset;
                 return [];
             }
             return statement.getBuffers(executable).map((ref) => {
                 let onFinish = ref.onFinish;
-                let localOffsetFix = localOffset;
-                ref.onFinish = (opts) => onFinish?.({
-                    ...opts,
-                    localOffset: localOffsetFix,
-                    labels,
-                });
-                localOffset += ref.buffer.length;
+                ref.onFinish = (opts) => onFinish({...opts, labels});
+                offset += ref.buffer.length;
                 return ref;
             });
         }).flat();

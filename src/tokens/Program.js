@@ -254,7 +254,7 @@ export default class Program extends RegularBlock {
 
     toExecutable(arch) {
         let executable = new Executable(arch);
-        let globalOffset = 0;
+        let offset = 0;
         this.find('Statement').map((statement) => {
             if (statement.parent !== this) {
                 throw new InternalError;
@@ -271,15 +271,11 @@ export default class Program extends RegularBlock {
             if (!child.is('AssemblerBlock')) {
                 throw new InternalError;
             }
-            return child.getBuffers(executable).map(({buffer, onFinish}) => {
+            return child.getBuffers(executable, offset).map(({buffer, onFinish}) => {
                 executable.addCodeBuffer(buffer);
-                let globalOffsetFix = globalOffset;
-                globalOffset += buffer.length;
-                return (opts) => onFinish({
-                    ...opts,
-                    bufferLength: buffer.length,
-                    globalOffset: globalOffsetFix,
-                });
+                let fix = offset;
+                offset += buffer.length;
+                return (opts) => onFinish({...opts, offset: fix});
             });
         }).flat().forEach((onFinish) => {
             onFinish();

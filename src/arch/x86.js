@@ -727,7 +727,7 @@ export function getBuffers({opcode, args}, resolved, asmArgs) {
             opBuf.setReg(+t);
         }
     }
-    let collect = [{buffer: opBuf}];
+    let collect = [];
     args.forEach((arg, i) => {
         let asmArg = asmArgs[i];
         let [, composer = null] = resolver[arg];
@@ -741,8 +741,16 @@ export function getBuffers({opcode, args}, resolved, asmArgs) {
     });
     if (hasMod && !opBuf.useSib()) {
         opBuf = opBuf.slice(0, -1);
-        collect.splice(0, 1, {buffer: opBuf});
     }
+    collect.unshift({buffer: opBuf});
+    let shift = 0;
+    let length = collect.reduce((a, {buffer: b}) => a + b.length, 0);
+    collect = collect.map(({buffer, onFinish: on = null}) => {
+        let fix = shift;
+        let onFinish = ({offset: o, ...opts}) => on?.({...opts, offset: o - fix, length});
+        shift += buffer.length;
+        return {buffer, onFinish};
+    });
     return collect;
 }
 
@@ -763,13 +771,12 @@ export function relClosure(iN) {
     };
     let composer = (name) => {
         let buffer = Buffer.alloc(iN.size);
-        let onFinish = ({labels, localOffset, bufferLength}) => {
+        let onFinish = ({labels, offset, length}) => {
             let label = labels[name];
             if (label === undefined) {
                 throw new InvalidLabelNameError;
             }
-            let labelOffset = label;
-            let value = labelOffset - localOffset - bufferLength;
+            let value = label - offset - length;
             if (!iN.is(value)) {
                 throw new InvalidLabelOffsetError;
             }

@@ -82,14 +82,14 @@ AssemblerInstructionNamePart -> /^[a-zA-Z][a-zA-Z0-9]*/
 AssemblerInstructionOperandSize -> '.' DecNum
 AssemblerArguments -> AssemblerArgument (Comma AssemblerArgument)*
 AssemblerArgument ->
-    AssemblerReference
+    AssemblerInternalReference
     | AssemblerExternalReference
     | AssemblerAddress
     | AssemblerRegister
     | AssemblerLabelName
     | AssemblerInteger
     | AssemblerSib
-AssemblerReference -> '$' DecNum
+AssemblerInternalReference -> '$' DecNum
 AssemblerExternalReference -> '$' Identifier ('.' Identifier)?
 AssemblerRegister -> /^[a-z][a-z0-9]*/
 AssemblerAddress -> AssemblerAddressSegment? ':' Int

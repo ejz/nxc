@@ -108,7 +108,7 @@ export default class AssemblerStatement extends Token {
         ins = typeof ins === 'function' ? ins(myArgs) : ins;
         return [].concat(...toArray(ins).map((ins) => {
             let asmStatement = this.grammar.tokenizeAssemblerStatement(ins);
-            asmStatement.find('AssemblerReference').forEach((ref) => {
+            asmStatement.find('AssemblerInternalReference').forEach((ref) => {
                 let i = ref.toString().slice(1);
                 let arg = myArgs[i];
                 if (arg === undefined) {
@@ -132,13 +132,10 @@ export default class AssemblerStatement extends Token {
             let dataOffset = executable.dataOffset;
             executable.addDataBuffer(Buffer.from(varRef.value));
             let asmArg = this.grammar.tokenizeAssemblerArgument(dataOffset.toString());
-            asmArg.onFinishExecutable = ({executable}) => {
-                //
+            asmArg.onFinish = () => {
+                console.log(111);
             };
             return asmArg;
-            // varRef.value.length.toString()
-            // let code = this.grammar.tokenizeAssemblerArgument();
-            // asmArg.registerCallback();
         }
         throw new ResolveExternalReferenceError;
     }
